@@ -1,0 +1,13 @@
+{
+  "name": "vextura",
+  "description": "Vextura's Claude Code plugins.",
+  "owner": { "name": "Vextura" },
+  "plugins": [
+    {
+      "name": "vextura",
+      "source": "./plugin",
+      "version": "0.1.0",
+      "description": "Interview -> Smithy contract -> your tenant's own MCP server, connected to Claude Code."
+    }
+  ]
+}
