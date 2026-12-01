@@ -10,14 +10,17 @@ on a command line or in the chat: secrets go on stdin, typed by the user in thei
 
 ## 1. Sign in (once per machine)
 
-If `vexctl mcp token >/dev/null` fails, ask the user to run this in their own terminal (the gateway URL and
-tenant come from their Vextura onboarding; never guess them):
+If `vexctl mcp token >/dev/null` fails and the user has no Vextura tenant yet, run vextura-onboard first
+(sign-up, tenant init, login) and come back here. With a tenant, ask the user to run this in their own
+terminal (the gateway URL and tenant come from their Vextura onboarding; never guess them):
 
 ```sh
 read -rs PW; printf '%s\n' "$PW" | vexctl login --tenant <tenant> --username <user> --password-stdin --url <gateway-url>; unset PW
 ```
 
 `login` also creates this machine's own service account of the tenant; its secret goes to the OS keychain.
+Within about 5 minutes of a new tenant's `vexctl tenant init`, an `invalid_credential` answer is not a
+failure: wait a minute and retry (vextura-onboard's error table).
 
 ## 2. Store the API credential (skip when the contract has no credentialRef)
 

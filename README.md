@@ -43,10 +43,12 @@ claude plugin marketplace add vextura-pub/releases
 claude plugin install vextura@vextura
 ```
 
-Then tell Claude Code: "I want Claude to use my orders API". The plugin walks you through it:
+Then tell Claude Code: "I want to start with Vextura" (no tenant yet) or "I want Claude to use my orders API".
+The plugin walks you through it (requires vexctl v0.5.0 or later):
 
 | Skill | Does |
 |---|---|
+| `vextura-onboard` | sign-up, `tenant init` and sign-in for a new tenant; your password stays in your own terminal |
 | `vextura-interview` | at most 5 questions, then `vextura/<svc>/story.md` with acceptance criteria |
 | `vextura-contract` | writes `vextura/<svc>/smithy/<svc>.smithy` and checks it with `vexctl contract validate` |
 | `vextura-connect` | `vexctl login`, `vexctl secret put` (stdin), `vexctl contract submit`, `vexctl mcp connect` |

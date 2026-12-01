@@ -6,7 +6,7 @@
     {
       "name": "vextura",
       "source": "./plugin",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "description": "Interview -> Smithy contract -> your tenant's own MCP server, connected to Claude Code."
     }
   ]
