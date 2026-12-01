@@ -14,13 +14,27 @@ installs to `~/.local/bin` (set `VEXCTL_DIR` to change it). Or download a `vexct
 
 macOS: if you downloaded by hand and macOS blocks the binary, run `xattr -d com.apple.quarantine vexctl`.
 
-Sign in with the tenant, username and gateway URL from your Vextura onboarding. The password is read from stdin,
-never from a flag:
+## Get started (self-service)
+
+Create your tenant, set it up once, then sign in. Passwords are read from stdin, never from a flag. The gateway
+URL for beta is `https://api-beta.vextura.ai`.
 
 ```sh
-printf '%s\n' "$PASSWORD" | vexctl login --tenant <tenant> --username <user> --password-stdin --url <gateway-url>
+# 1. create your tenant and its root user (tenant: lowercase letters, digits and dashes, 3-32 characters)
+read -rs PW; printf '%s\n' "$PW" | vexctl signup --tenant <tenant> --username <tenant>-root \
+  --email <you@company.com> --company "<Company>" --password-stdin --url https://api-beta.vextura.ai
+
+# 2. once: default roles and token settings for your tenant (safe to run again)
+vexctl tenant init --region beta
+
+# 3. sign in (also creates this machine's own account for Claude Code)
+printf '%s\n' "$PW" | vexctl login --tenant <tenant> --username <tenant>-root --password-stdin \
+  --url https://api-beta.vextura.ai; unset PW
 vexctl auth status
 ```
+
+After `tenant init`, allow up to 5 minutes before storing secrets or calling your MCP server: until then the
+gateway can still answer `invalid_credential`. Retry after the wait.
 
 ## Claude Code plugin
 
