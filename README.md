@@ -33,9 +33,6 @@ printf '%s\n' "$PW" | vexctl login --tenant <tenant> --username <tenant>-root --
 vexctl auth status
 ```
 
-After `tenant init`, allow up to 5 minutes before storing secrets or calling your MCP server: until then the
-gateway can still answer `invalid_credential`. Retry after the wait.
-
 ## Claude Code plugin
 
 ```sh
