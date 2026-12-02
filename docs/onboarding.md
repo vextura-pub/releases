@@ -124,7 +124,8 @@ Rules:
 - **One trait per line**, as in the example: `@readonly`, `@gwRoute(…)` and `@http(…)` each on its own line,
   and member traits (`@required`, `@httpLabel`) on their own lines above the member.
 - **Static paths before parameterized ones** (`/orders/search` before `/orders/{id}`).
-- **One contract file per tenant** for now, holding every operation you want as a tool.
+- **Submit every contract file together** (`vexctl contract submit a.smithy b.smithy`): a submit is your
+  tenant's complete set of tools (section 6).
 - Tool names are derived from the file name (`orders.smithy` gives `orders__orders_get_order`).
 
 ## 6. Validate, preview, submit
@@ -175,7 +176,7 @@ yet available on beta: use APIs that need no key for now. This guide will be upd
 | `unknown command "signup"` or Cobra-style help | Another, older `vexctl` comes first on your `PATH`. `which vexctl`, then fix the `PATH`. |
 | `forbidden for this sign-in` on `contract plan` | Your tenant was set up with an older `vexctl`: install the latest and run `vexctl tenant init --region beta` again. |
 | `plan` succeeds but creates 0 tools | Put each trait on its own line (section 5). |
-| `dependency unavailable: HTTP 502` on `plan` | Submit one contract file, with one trait per line. |
+| `dependency unavailable: HTTP 502` on `plan` | Check one trait per line, then plan each file alone to find the one that fails. |
 | `/mcp` shows "Failed to connect" | Start `claude` in a trusted folder, from a shell where `which vexctl` works. |
 | `invalid_credential` right after `tenant init` | Wait a minute and retry. |
 | `signup` says the tenant already exists | The tenant name or the username is taken: pick another. |
