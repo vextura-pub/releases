@@ -2,7 +2,7 @@
 
 Downloads for Vextura customers: the `vexctl` CLI and the Vextura plugin for Claude Code.
 
-- **New here?** Run the [10-minute demo](demo/README.md): your own tenant, and Claude calling an API through it.
+- **New here?** The [quick start](demo/README.md): your own tenant, and Claude calling an API through it, in 10 minutes.
 - **Onboarding your own API:** the [user guide](docs/onboarding.md).
 
 ## vexctl

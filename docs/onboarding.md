@@ -1,7 +1,7 @@
 # Vextura user guide: onboarding
 
 This guide takes a new customer from nothing to Claude calling their own API. For a 10-minute walkthrough
-with a ready-made example, see the [demo](../demo/README.md).
+with a ready-made example, see the [quick start](../demo/README.md).
 
 **How it works.** You keep hosting your API. You describe it in a contract (a short Smithy file). Vextura
 turns each operation in the contract into an MCP tool on your own tenant, and calls your API when Claude
@@ -56,7 +56,7 @@ signs in with it. The sign-in refreshes on its own. `vexctl logout` deletes the 
 
 ## 5. Describe your API
 
-Create `<name>.smithy`. The example below is a complete contract; the [demo contract](../demo/todos.smithy)
+Create `<name>.smithy`. The example below is a complete contract; the [quick start contract](../demo/todos.smithy)
 is another.
 
 ```smithy
