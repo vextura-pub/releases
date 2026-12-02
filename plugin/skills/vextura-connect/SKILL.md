@@ -28,10 +28,14 @@ The path is the one in `credentialRef: "vault:<path>"`. Ask the user to run, in 
 
 ```sh
 read -rs KEY; printf '%s' "$KEY" | vexctl secret put <path> --region <region>; unset KEY
-vexctl secret grant <path> --region <region> --subjects service:vex-mcp
+vexctl secret grant <path> --region <region> --subjects vex-mcp
 ```
 
-The grant lets the tenant's MCP server read that one secret for tool calls; nothing else can.
+The grant lets the tenant's MCP server read that one secret for tool calls; nothing else can. The subject is
+exactly `vex-mcp` (the reader's token subject), never `service:vex-mcp`. vex-mcp sends the value upstream as
+`Authorization: Bearer <value>`. Known gap: a tool with a credential is refused ("the tenant's vault refused
+the endpoint's credential to vex-mcp") when Claude Code connects with the machine account of `vexctl mcp token`;
+tell the user it is a known platform issue, not their setup.
 
 ## 3. Submit the contract
 

@@ -1,6 +1,6 @@
 {
   "name": "vextura",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "From a conversation (or your repo) to a Smithy contract and an MCP server on your own Vextura tenant: interview, contract, connect.",
   "author": { "name": "Vextura" },
   "repository": "https://github.com/vextura-pub/releases",
