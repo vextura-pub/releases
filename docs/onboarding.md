@@ -1,0 +1,200 @@
+# Vextura user guide: onboarding
+
+This guide takes a new customer from nothing to Claude calling their own API. For a 10-minute walkthrough
+with a ready-made example, see the [demo](../demo/README.md).
+
+**How it works.** You keep hosting your API. You describe it in a contract (a short Smithy file). Vextura
+turns each operation in the contract into an MCP tool on your own tenant, and calls your API when Claude
+uses a tool. Your tenant owns its users, roles and data; passwords reach `vexctl` on stdin only, never as a
+flag or in a chat.
+
+| Region | Gateway URL |
+|---|---|
+| beta | `https://api-beta.vextura.ai` |
+
+## 1. Install vexctl
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/vextura-pub/releases/main/install.sh | sh
+```
+
+macOS or Linux, arm64 or amd64. The script checks the SHA-256 checksum and installs to `~/.local/bin`; set
+`VEXCTL_DIR` to install elsewhere, and make sure that folder comes first on your `PATH`
+(`export PATH=~/.local/bin:$PATH`). Check with `which vexctl`. Running `vexctl` alone prints every command.
+
+## 2. Create your tenant
+
+```sh
+TENANT=<tenant>                 # 3-32 characters: lowercase letters, digits, dashes
+read -rs PW                     # type the root password, press Enter
+printf '%s\n' "$PW" | vexctl signup --tenant "$TENANT" --username "$TENANT-root" \
+  --email <you@company.com> --company "<Company>" --password-stdin --url https://api-beta.vextura.ai
+```
+
+This creates the tenant and its root user, and signs you in.
+
+## 3. Set up the tenant
+
+```sh
+vexctl tenant init --region beta
+```
+
+Run it once after signup. It creates the tenant's default roles (`mcp-admin` for the root, `mcp-user` for
+people who only use the tools, `trait-service` which lets Vextura apply your contracts) and the token
+settings. It is safe to run again, and you should after upgrading `vexctl`: it updates the roles.
+
+## 4. Sign in
+
+```sh
+printf '%s\n' "$PW" | vexctl login --tenant "$TENANT" --username "$TENANT-root" --password-stdin \
+  --url https://api-beta.vextura.ai; unset PW
+vexctl auth status
+```
+
+`login` also creates this machine's own service account; its secret goes to the OS keychain and Claude Code
+signs in with it. The sign-in refreshes on its own. `vexctl logout` deletes the machine account.
+
+## 5. Describe your API
+
+Create `<name>.smithy`. The example below is a complete contract; the [demo contract](../demo/todos.smithy)
+is another.
+
+```smithy
+$version: "2"
+
+namespace acme.orders
+
+use vextura.mcp#vexMcpService
+use vextura.apigw#gwRoute
+
+/// Orders of the Acme shop.
+@vexMcpService(
+    targetUrl: "https://api.acme.example"
+)
+service Orders {
+    version: "2026-12-01"
+    operations: [ListOrders, GetOrder]
+}
+
+/// List the most recent orders, newest first.
+@readonly
+@gwRoute(path: "/orders", method: "GET")
+@http(method: "GET", uri: "/orders")
+operation ListOrders {
+    output := {
+        @required
+        orders: OrderList
+    }
+}
+
+/// One order by its id. Not found when there is no such order.
+@readonly
+@gwRoute(path: "/orders/{id}", method: "GET")
+@http(method: "GET", uri: "/orders/{id}")
+operation GetOrder {
+    input := {
+        @required
+        @httpLabel
+        id: String
+    }
+    output: Order
+}
+
+structure Order {
+    @required
+    id: String
+
+    @required
+    total: Integer
+}
+
+list OrderList {
+    member: Order
+}
+```
+
+Rules:
+
+- **Opt in with `@vexMcpService`.** `targetUrl` is your API's `https://` base URL, without credentials, query
+  or fragment. Use your own namespace.
+- **Every operation** has `///` documentation, `@http(method, uri)` (how the tool calls your API) and
+  `@gwRoute(path, method)` with the same values. Mark reads `@readonly`.
+- **Write the documentation for Claude.** It is the tool's description and the only manual Claude gets:
+  say what the operation returns and what its inputs mean.
+- **One trait per line**, as in the example: `@readonly`, `@gwRoute(…)` and `@http(…)` each on its own line,
+  and member traits (`@required`, `@httpLabel`) on their own lines above the member.
+- **Static paths before parameterized ones** (`/orders/search` before `/orders/{id}`).
+- **One contract file per tenant** for now, holding every operation you want as a tool.
+- Tool names are derived from the file name (`orders.smithy` gives `orders__orders_get_order`).
+
+## 6. Validate, preview, submit
+
+```sh
+vexctl contract validate orders.smithy     # offline checks
+vexctl contract plan orders.smithy         # Vextura's dry run: the tools it would create, change or delete
+vexctl contract submit orders.smithy       # plans, then applies exactly that plan
+vexctl contract status                     # IN_SYNC when every tool matches the contract
+```
+
+A submit is the complete desired state of your tenant's tools: tools that are not in the submitted contract
+are deleted. To change a tool, edit the contract and submit it again.
+
+## 7. Connect Claude Code
+
+```sh
+vexctl mcp connect
+```
+
+This adds your tenant's MCP server (`https://api-beta.vextura.ai/mcp/tenants/<tenant>/mcp`) to Claude Code
+with `vexctl mcp token` as its sign-in helper, so no token is stored in Claude Code's settings. Options:
+`--name`, `--scope local|user|project`.
+
+Start `claude` in a folder you trust (accept the trust prompt the first time) and from a shell where
+`vexctl` is on the `PATH`. `/mcp` shows the server; then ask Claude to use your tools.
+
+## 8. Claude Code plugin (optional)
+
+The plugin lets Claude Code walk you through the same steps:
+
+```sh
+claude plugin marketplace add vextura-pub/releases
+claude plugin install vextura@vextura
+```
+
+Then say "I want to start with Vextura". See the [README](../README.md#claude-code-plugin) for its skills.
+
+## API keys
+
+Storing your API's key in your tenant's vault (`credentialRef` in the contract, `vexctl secret put`) is not
+yet available on beta: use APIs that need no key for now. This guide will be updated when it is.
+
+## Troubleshooting
+
+| You see | Do |
+|---|---|
+| `unknown command "signup"` or Cobra-style help | Another, older `vexctl` comes first on your `PATH`. `which vexctl`, then fix the `PATH`. |
+| `forbidden for this sign-in` on `contract plan` | Your tenant was set up with an older `vexctl`: install the latest and run `vexctl tenant init --region beta` again. |
+| `plan` succeeds but creates 0 tools | Put each trait on its own line (section 5). |
+| `dependency unavailable: HTTP 502` on `plan` | Submit one contract file, with one trait per line. |
+| `/mcp` shows "Failed to connect" | Start `claude` in a trusted folder, from a shell where `which vexctl` works. |
+| `invalid_credential` right after `tenant init` | Wait a minute and retry. |
+| `signup` says the tenant already exists | The tenant name or the username is taken: pick another. |
+
+## Command reference
+
+| Command | Does |
+|---|---|
+| `vexctl signup …` | create a tenant and its root user |
+| `vexctl tenant init --region R` | default roles and token settings (idempotent) |
+| `vexctl login …` / `vexctl logout` | sign in this machine / delete its account |
+| `vexctl auth status` | current sign-in |
+| `vexctl role list` | your tenant's roles |
+| `vexctl service-account list` | your tenant's machine accounts |
+| `vexctl contract validate F` | offline checks |
+| `vexctl contract plan F` | dry run |
+| `vexctl contract submit F [--dry-run]` | plan and apply |
+| `vexctl contract status` | sync and health of your tools |
+| `vexctl mcp connect` | add your MCP server to Claude Code |
+| `vexctl mcp token` | the sign-in header Claude Code uses |
+
+Every command takes `--profile P` to keep several sign-ins apart, and most take `-o json`.

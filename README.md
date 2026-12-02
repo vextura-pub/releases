@@ -2,6 +2,9 @@
 
 Downloads for Vextura customers: the `vexctl` CLI and the Vextura plugin for Claude Code.
 
+- **New here?** Run the [10-minute demo](demo/README.md): your own tenant, and Claude calling an API through it.
+- **Onboarding your own API:** the [user guide](docs/onboarding.md).
+
 ## vexctl
 
 ```sh
@@ -41,7 +44,7 @@ claude plugin install vextura@vextura
 ```
 
 Then tell Claude Code: "I want to start with Vextura" (no tenant yet) or "I want Claude to use my orders API".
-The plugin walks you through it (requires vexctl v0.5.0 or later):
+The plugin walks you through it (requires vexctl v0.5.1 or later):
 
 | Skill | Does |
 |---|---|
@@ -50,8 +53,8 @@ The plugin walks you through it (requires vexctl v0.5.0 or later):
 | `vextura-contract` | writes `vextura/<svc>/smithy/<svc>.smithy` and checks it with `vexctl contract validate` |
 | `vextura-connect` | `vexctl login`, `vexctl secret put` (stdin), `vexctl contract submit`, `vexctl mcp connect` |
 
-You keep hosting your API. Vextura turns its contract into MCP tools on your own tenant and calls your API with
-the credential you keep in your own Vextura vault. Passwords and API keys are typed by you in your own terminal
+You keep hosting your API. Vextura turns its contract into MCP tools on your own tenant and calls your API.
+Storing an API key for it in your Vextura vault is not yet available on beta: use APIs that need no key for now. Passwords and API keys are typed by you in your own terminal
 and reach `vexctl` on stdin only: no skill asks for them in the chat or puts them on a command line.
 
 ## Support
