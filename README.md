@@ -54,7 +54,7 @@ The plugin walks you through it (requires vexctl v0.5.1 or later):
 | `vextura-connect` | `vexctl login`, `vexctl secret put` (stdin), `vexctl contract submit`, `vexctl mcp connect` |
 
 You keep hosting your API. Vextura turns its contract into MCP tools on your own tenant and calls your API.
-Storing an API key for it in your Vextura vault is not yet available on beta: use APIs that need no key for now. Passwords and API keys are typed by you in your own terminal
+If your API needs a key, it is kept in your tenant's vault ([user guide](docs/onboarding.md#api-keys)). Passwords and API keys are typed by you in your own terminal
 and reach `vexctl` on stdin only: no skill asks for them in the chat or puts them on a command line.
 
 ## Support

@@ -33,9 +33,9 @@ vexctl secret grant <path> --region <region> --subjects vex-mcp
 
 The grant lets the tenant's MCP server read that one secret for tool calls; nothing else can. The subject is
 exactly `vex-mcp` (the reader's token subject), never `service:vex-mcp`. vex-mcp sends the value upstream as
-`Authorization: Bearer <value>`. Known gap: a tool with a credential is refused ("the tenant's vault refused
-the endpoint's credential to vex-mcp") when Claude Code connects with the machine account of `vexctl mcp token`;
-tell the user it is a known platform issue, not their setup.
+`Authorization: Bearer <value>`. To rotate the key, run the `secret put` line again: the next tool call uses
+it, with no new grant or submit. If a tool says the vault refused the credential, the grant is missing or its
+subject is not exactly `vex-mcp`.
 
 ## 3. Submit the contract
 

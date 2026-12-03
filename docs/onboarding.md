@@ -166,8 +166,34 @@ Then say "I want to start with Vextura". See the [README](../README.md#claude-co
 
 ## API keys
 
-Storing your API's key in your tenant's vault (`credentialRef` in the contract, `vexctl secret put`) is not
-yet available on beta: use APIs that need no key for now. This guide will be updated when it is.
+If your API needs a key, keep the key in your tenant's vault and point the contract at it. Vextura sends it to
+your API as `Authorization: Bearer <key>` on every tool call. The key never goes into the contract, Claude
+Code's settings or the chat.
+
+1. Store the key (type it hidden, press Enter) and let your tenant's MCP server read it:
+
+   ```sh
+   read -rs KEY; printf '%s' "$KEY" | vexctl secret put orders/api-key --region beta; unset KEY
+   vexctl secret grant orders/api-key --region beta --subjects vex-mcp
+   ```
+
+   `orders/api-key` is a path you choose. The subject is exactly `vex-mcp`; the grant covers that one secret
+   only.
+
+2. Reference it in the service's `@vexMcpService`:
+
+   ```smithy
+   @vexMcpService(
+       targetUrl: "https://api.acme.example"
+       credentialRef: "vault:orders/api-key"
+   )
+   ```
+
+3. Submit (with every contract file, section 5) and check: `vexctl contract submit orders.smithy`, then
+   `vexctl contract status`.
+
+To rotate the key, run the `secret put` line again with the new key. The next tool call uses it; no new grant
+or submit is needed.
 
 ## Troubleshooting
 
@@ -179,6 +205,7 @@ yet available on beta: use APIs that need no key for now. This guide will be upd
 | `dependency unavailable: HTTP 502` on `plan` | Check one trait per line, then plan each file alone to find the one that fails. |
 | `/mcp` shows "Failed to connect" | Start `claude` in a trusted folder, from a shell where `which vexctl` works. |
 | `invalid_credential` right after `tenant init` | Wait a minute and retry. |
+| A tool says the vault refused the credential | Run `vexctl secret grant <path> --region beta --subjects vex-mcp` (exactly `vex-mcp`). |
 | `signup` says the tenant already exists | The tenant name or the username is taken: pick another. |
 
 ## Command reference
@@ -195,6 +222,8 @@ yet available on beta: use APIs that need no key for now. This guide will be upd
 | `vexctl contract plan F` | dry run |
 | `vexctl contract submit F [--dry-run]` | plan and apply |
 | `vexctl contract status` | sync and health of your tools |
+| `vexctl secret put P --region R` | store your API's key (value on stdin) |
+| `vexctl secret grant P --region R --subjects vex-mcp` | let your MCP server use that key |
 | `vexctl mcp connect` | add your MCP server to Claude Code |
 | `vexctl mcp token` | the sign-in header Claude Code uses |
 
