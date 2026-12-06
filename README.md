@@ -36,6 +36,26 @@ printf '%s\n' "$PW" | vexctl login --tenant <tenant> --username <tenant>-root --
 vexctl auth status
 ```
 
+## Generate a service from your contract
+
+`vexctl generate` turns your Smithy contract and a story with acceptance criteria into a Go service: typed
+types, one HTTP route per operation, typed errors mapped to their status, use-case stubs, an in-memory
+adapter and tests. The install script also installs the generator channel (`~/.vex/v2/codegen`, checksums in
+its `index.json`). You need Go 1.25+ and the [Smithy CLI](https://smithy.io/2.0/guides/smithy-cli/) (or pass
+the contract's JSON AST as `--contract model.json`).
+
+```sh
+mkdir notes && cd notes && git init
+# your contract in smithy/ and your story in story.md (an example is in each release archive: example/)
+vexctl generate --contract smithy/ --story story.md
+go test ./...
+LISTEN_ADDR=:8080 go run ./cmd/notes
+```
+
+The generated service answers 401 until you wire your token verifier in place of `transport.DenyAll` in
+`cmd/<service>/main.go`. Write your logic in `application/`; files headed `Code generated ... DO NOT EDIT` are
+regenerated, the others are yours. `--dry-run` lists the files without writing.
+
 ## Claude Code plugin
 
 ```sh

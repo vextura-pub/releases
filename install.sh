@@ -18,5 +18,12 @@ if command -v sha256sum >/dev/null 2>&1; then got=$(sha256sum "$tmp/$asset" | cu
 tar -xzf "$tmp/$asset" -C "$tmp"
 mkdir -p "$DIR"; install -m 0755 "$tmp/vexctl" "$DIR/vexctl"
 [ "$os" = darwin ] && xattr -d com.apple.quarantine "$DIR/vexctl" 2>/dev/null || true
+# vexctl generate's channel (the codegen core, the language implementers and their checksums in index.json)
+if [ -d "$tmp/codegen" ]; then
+  ch="${VEX_VEXCTL_CODEGEN_CHANNEL:-${VEX_VEXCTL_STORE_DSN:-$HOME/.vex/v2}/codegen}"
+  mkdir -p "$ch"; cp -R "$tmp/codegen/." "$ch/"; chmod 0755 "$ch"/vex-codegen*
+  [ "$os" = darwin ] && xattr -dr com.apple.quarantine "$ch" 2>/dev/null || true
+  echo "vexctl generate channel installed to $ch"
+fi
 echo "vexctl installed to $DIR/vexctl"
 case ":$PATH:" in *":$DIR:"*) ;; *) echo "add $DIR to your PATH" ;; esac
