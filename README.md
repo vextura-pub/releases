@@ -38,23 +38,30 @@ vexctl auth status
 
 ## Generate a service from your contract
 
-`vexctl generate` turns your Smithy contract and a story with acceptance criteria into a Go service: typed
-types, one HTTP route per operation, typed errors mapped to their status, use-case stubs, an in-memory
-adapter and tests. The install script also installs the generator channel (`~/.vex/v2/codegen`, checksums in
-its `index.json`). You need Go 1.25+ and the [Smithy CLI](https://smithy.io/2.0/guides/smithy-cli/) (or pass
-the contract's JSON AST as `--contract model.json`).
+`vexctl generate` turns your Smithy contract and a story with acceptance criteria into a Go service that runs on
+Vextura as your tenant's function: typed types, one operation per contract operation, typed errors, use-case stubs
+in `application/` for you or your LLM to implement, tests, a `Dockerfile` and `deploy/manifest.json`. The code is
+yours: your repository, your CI. The install script also installs the generator (`~/.vex/v2/codegen`, checksums in
+its `index.json`). You need Go 1.25+ and the [Smithy CLI](https://smithy.io/2.0/guides/smithy-cli/) (or pass the
+contract's JSON AST as `--contract model.json`).
 
 ```sh
 mkdir notes && cd notes && git init
 # your contract in smithy/ and your story in story.md (an example is in each release archive: example/)
 vexctl generate --contract smithy/ --story story.md
 go test ./...
-LISTEN_ADDR=:8080 go run ./cmd/notes
 ```
 
-The generated service answers 401 until you wire your token verifier in place of `transport.DenyAll` in
-`cmd/<service>/main.go`. Write your logic in `application/`; files headed `Code generated ... DO NOT EDIT` are
-regenerated, the others are yours. `--dry-run` lists the files without writing.
+Deploy and call it with your own sign-in (`vexctl tenant init --region beta` once gives your root the fn-admin role):
+
+```sh
+docker build -t notes:v0.1.0 .   # send the image to Vextura support; set "image" in deploy/manifest.json to the reference you get back
+vexctl fn deploy                 # writes your function manifest and syncs your functions
+vexctl fn invoke notes ListNotes --input '{}' --idempotency-key "$(uuidgen)"
+```
+
+Your code sees the caller's verified tenant (`domain.TenantFrom(ctx)`); scope your data by it. Files headed
+`Code generated ... DO NOT EDIT` are regenerated; the others are yours.
 
 ## Claude Code plugin
 
