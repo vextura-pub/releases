@@ -52,12 +52,21 @@ vexctl generate --contract smithy/ --story story.md
 go test ./...
 ```
 
-Deploy and call it with your own sign-in (`vexctl tenant init --region beta` once gives your root the fn-admin role):
+Deploy and call it with your own sign-in (`vexctl tenant init --region beta` once gives your root the fn-admin role).
+Build and push the image to any registry you use (GHCR, ECR, GCR, Docker Hub, Harbor, ...) and pass its reference,
+pinned by digest:
 
 ```sh
-docker build -t notes:v0.1.0 .   # send the image to Vextura support; set "image" in deploy/manifest.json to the reference you get back
-vexctl fn deploy                 # writes your function manifest and syncs your functions
+docker build -t ghcr.io/acme/notes:1 . && docker push ghcr.io/acme/notes:1
+vexctl fn deploy --image ghcr.io/acme/notes@sha256:<digest>   # or --image <function>=<ref> per function
 vexctl fn invoke notes ListNotes --input '{}' --idempotency-key "$(uuidgen)"
+```
+
+A private registry: keep a pull credential in your own vault and name its path in `deploy/manifest.json`
+(`"image_pull_secret": "registry/ghcr"`). Vextura pulls with it on every instance start and never stores it:
+
+```sh
+printf '%s' '{"username":"bot","password":"<token>"}' | vexctl secret put --region beta registry/ghcr
 ```
 
 Your code sees the caller's verified tenant (`domain.TenantFrom(ctx)`); scope your data by it. Files headed
