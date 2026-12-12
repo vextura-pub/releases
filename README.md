@@ -81,6 +81,12 @@ with its own username and token.
 Your code sees the caller's verified tenant (`domain.TenantFrom(ctx)`); scope your data by it. Files headed
 `Code generated ... DO NOT EDIT` are regenerated; the others are yours.
 
+Call the deployed function directly over HTTPS (curl, your own code or your own AI): exchange your session token
+for a short-lived function token at `$GW/auth/auth/token` (audience `vex-fn`, scope `vex-fn:invoke`), then
+`POST $GW/fn/tenants/<tenant>/functions/<function>/invocations` with an `Idempotency-Key` header and
+`{"operation":"<Op>","input":{...}}`. The full commands, with secrets on stdin only, are in the
+[user guide](docs/onboarding.md#call-your-function-directly-curl-or-from-your-own-code).
+
 ## Claude Code plugin
 
 ```sh
@@ -98,7 +104,7 @@ later: `generate` and `fn deploy --image` need it; re-run the install script abo
 | `vextura-interview` | at most 5 questions, then `vextura/<svc>/story.md` with acceptance criteria |
 | `vextura-contract` | writes `vextura/<svc>/smithy/<svc>.smithy` and checks it with `vexctl contract validate` |
 | `vextura-connect` | `vexctl login`, `vexctl secret put` (stdin), `vexctl contract submit`, `vexctl mcp connect` |
-| `vextura-function` | `vexctl generate` from your contract and story, implement `application/`, `go test`, push the image to your registry (pinned by digest), `vexctl fn deploy --image`, `vexctl fn list`, `vexctl fn invoke` |
+| `vextura-function` | `vexctl generate` from your contract and story, implement `application/`, `go test`, push the image to your registry (pinned by digest), `vexctl fn deploy --image`, `vexctl fn list`, `vexctl fn invoke`, or call it directly with curl |
 
 You keep hosting your API. Vextura turns its contract into MCP tools on your own tenant and calls your API.
 If your API needs a key, it is kept in your tenant's vault ([user guide](docs/onboarding.md#api-keys)). Passwords and API keys are typed by you in your own terminal

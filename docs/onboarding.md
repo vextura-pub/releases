@@ -211,10 +211,36 @@ Vextura pulls with it on every instance start and never stores it. Another priva
 with its own username and token. More in the
 [README](../README.md#generate-a-service-from-your-contract).
 
+### Call your function directly (curl, or from your own code)
+
+`vexctl fn invoke` is the simplest call. To call your function over plain HTTPS (a raw HTTP test, a script,
+your own AI or tooling), use three calls: a session token, a function token, then the invocation. They go only
+to your own tenant. You need `curl`, `jq` and `uuidgen`. Tokens stay in shell variables and reach `curl` on
+stdin (`@-`), never on the command line.
+
+```sh
+GW=https://api-beta.vextura.ai; T=<tenant>; FN=notes
+# a. session token: the same password grant vexctl login uses (type the password hidden, press Enter)
+read -rs PW
+SESSION=$(printf '%s' "$PW" | curl -sS "$GW/auth/auth/token" --data-urlencode grant_type=password --data-urlencode "tenant=$T" --data-urlencode username="$T-root" --data-urlencode password@- | jq -r '.access_token // empty'); unset PW
+# b. function token: audience vex-fn, scope vex-fn:invoke (vex-fn:read to read results); lives about 5 minutes
+FNTOKEN=$(printf '%s' "$SESSION" | curl -sS "$GW/auth/auth/token" --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:token-exchange --data-urlencode "tenant=$T" --data-urlencode subject_token@- --data-urlencode subject_token_type=urn:ietf:params:oauth:token-type:access_token --data-urlencode audience=vex-fn --data-urlencode scope=vex-fn:invoke | jq -r '.access_token // empty')
+# c. invoke
+printf 'Authorization: Bearer %s\n' "$FNTOKEN" | curl -sS -X POST "$GW/fn/tenants/$T/functions/$FN/invocations" -H @- -H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen)" --data '{"operation":"ListNotes","input":{}}'
+```
+
+The token path really is `/auth/auth/token` (the gateway's `/auth` prefix, then the issuer's own path). The
+invoke answers `200` with `{id, tenant, function, operation, status, output, started_at, finished_at}`;
+`status` is `succeeded` (read `output`) or `failed`. Use a new `Idempotency-Key` for each distinct call; the
+same key again replays the recorded result. To read a result later, exchange a token with
+`scope=vex-fn:read` and call `GET $GW/fn/tenants/$T/invocations/<id>` the same way (`-H @-`). When the function
+token expires (about 5 minutes), run step b again. Calling your functions from your own backend with a machine
+account is not documented yet.
+
 ## 9. Claude Code plugin (optional)
 
-The plugin (0.3.1, needs vexctl v0.10.0) lets Claude Code walk you through the same steps, including running
-your code as a function (the `vextura-function` skill):
+The plugin (0.4.0, needs vexctl v0.10.0) lets Claude Code walk you through the same steps, including running
+your code as a function and calling it directly with curl (the `vextura-function` skill):
 
 ```sh
 claude plugin marketplace add vextura-pub/releases
@@ -274,6 +300,8 @@ or submit is needed.
 | `signup` says the tenant already exists | The tenant name or the username is taken: pick another. |
 | `generate` says `no codegen channel ... install it` | Run the install script again (section 1); it installs the generator. |
 | `codegen core answered outside its protocol` | The contract is not a function-service contract (for example a `targetUrl` MCP contract): start from the archive's `example/` (section 8). |
+| curl session token: `401` / `invalid_grant` | Check the tenant and username; within about 5 minutes of `tenant init`, wait a minute and retry. An empty `SESSION` means the call failed: rerun it without the `jq` part to see the error. |
+| curl invoke: `401` | The function token expired (about 5 minutes) or has another scope: run step b again with `vex-fn:invoke`. |
 | `fn invoke` refuses the call without an idempotency key | Add `--idempotency-key "$(uuidgen)"`. |
 | The function will not start / `exec format error` | The image is not `linux/amd64`: rebuild with `docker buildx build --platform linux/amd64 ... --push` and deploy the new digest. |
 | Image pull denied / unauthorized | The GHCR package is private (the default): make it public, or add the `read:packages` pull secret and `image_pull_secret` (section 8). |

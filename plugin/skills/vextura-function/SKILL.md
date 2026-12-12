@@ -1,6 +1,6 @@
 ---
 name: vextura-function
-description: Generate a Go service from the user's Smithy contract and story with `vexctl generate`, implement its use cases, test it, push its image to the user's own registry, deploy it as the tenant's function with `vexctl fn deploy`, and invoke it with `vexctl fn invoke`. Use when the user wants Vextura to run their code (not call an API they host), or says "generate a service", "deploy a function". Needs a tenant (vextura-onboard first).
+description: Generate a Go service from the user's Smithy contract and story with `vexctl generate`, implement its use cases, test it, push its image to the user's own registry, deploy it as the tenant's function with `vexctl fn deploy`, and invoke it with `vexctl fn invoke` or directly over HTTPS with curl (token exchange + invocations). Use when the user wants Vextura to run their code (not call an API they host), or says "generate a service", "deploy a function", "call my function with curl". Needs a tenant (vextura-onboard first).
 ---
 
 # vextura-function
@@ -9,7 +9,7 @@ The second path on Vextura: instead of Vextura calling an API the user hosts (ve
 vextura-contract -> vextura-connect), Vextura **runs the user's code** as their tenant's function. The code,
 the repository, the CI and the container registry stay the user's.
 
-Every step runs on the user's machine with `vexctl` (v0.10.0 or later). Never ask for, echo, or pass a
+Every step runs on the user's machine with `vexctl` (v0.10.0 or later); only the optional direct call (step 6) uses `curl`, and only against the user's own tenant. Never ask for, echo, or pass a
 password, token or registry credential on a command line or in the chat: secrets go on stdin, typed by the
 user in their own terminal. The region comes from the user's onboarding (vextura-onboard); never guess it.
 
@@ -119,6 +119,56 @@ vexctl fn invoke <function> <Op> --input '{}' --idempotency-key "$(uuidgen)"
   `--input` is the operation's input as JSON. A call takes about two seconds; the result shows the caller's
   tenant.
 
+## 6. Call your function directly (curl, or from your own code)
+
+`vexctl fn invoke` is the simplest call. To call the deployed function over plain HTTPS (for a raw HTTP test,
+from a script, or from the user's own AI or tooling), use the three calls below. They go only to the user's
+own tenant: its token issuer and its own function. Needs `curl`, `jq` and `uuidgen`.
+
+The gateway URL and the tenant come from the user's onboarding (the plugin's README lists the gateway URL);
+never guess them. Tokens stay in shell variables: never print them, and never put a password or token on a
+command line. The password is typed at a hidden prompt; secrets reach `curl` on stdin only (`@-`).
+
+**a. Session token** (the same password grant `vexctl login` uses; run in the user's own terminal):
+
+```sh
+GW=<gateway-url>; T=<tenant>; FN=<function>
+read -rs PW
+SESSION=$(printf '%s' "$PW" | curl -sS "$GW/auth/auth/token" --data-urlencode grant_type=password --data-urlencode "tenant=$T" --data-urlencode username=<user> --data-urlencode password@- | jq -r '.access_token // empty'); unset PW
+```
+
+**b. Function token** (token exchange: audience `vex-fn`, scope `vex-fn:invoke` to call, `vex-fn:read` to read
+a result later; the token lives about 5 minutes, so exchange again when it expires):
+
+```sh
+FNTOKEN=$(printf '%s' "$SESSION" | curl -sS "$GW/auth/auth/token" --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:token-exchange --data-urlencode "tenant=$T" --data-urlencode subject_token@- --data-urlencode subject_token_type=urn:ietf:params:oauth:token-type:access_token --data-urlencode audience=vex-fn --data-urlencode scope=vex-fn:invoke | jq -r '.access_token // empty')
+```
+
+The token path really is `/auth/auth/token` (the gateway's `/auth` prefix, then the issuer's own path).
+
+**c. Invoke** (the bearer header is read from stdin, so the token is never on the command line):
+
+```sh
+printf 'Authorization: Bearer %s\n' "$FNTOKEN" | curl -sS -X POST "$GW/fn/tenants/$T/functions/$FN/invocations" -H @- -H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen)" --data '{"operation":"<Op>","input":{}}'
+```
+
+It answers `200` with `{id, tenant, function, operation, status, output, started_at, finished_at}`: `status` is
+`succeeded` (read `output`) or `failed`. Use a new `Idempotency-Key` per distinct call; sending the same key
+again replays the recorded result instead of running the operation again.
+
+**Read a result later** with a function token exchanged with `scope=vex-fn:read` (step b), and the `id` from
+the invoke answer:
+
+```sh
+printf 'Authorization: Bearer %s\n' "$FNTOKEN" | curl -sS "$GW/fn/tenants/$T/invocations/<id>" -H @-
+```
+
+The user's own backend can call its functions the same way with a machine account; that flow is not documented
+yet, so do not describe one.
+
+**End-to-end check** (when the user asks Claude to run their service): `vexctl fn deploy` -> `vexctl fn list`
+-> `vexctl fn invoke` (step 5), then the curl calls above for a raw HTTP test; report both results.
+
 ## Not available yet (say so when asked; do not promise or work around it)
 
 - MCP tools (Claude tools) that call the tenant's own functions: not yet. Claude tools today call an API the
@@ -140,6 +190,9 @@ vexctl fn invoke <function> <Op> --input '{}' --idempotency-key "$(uuidgen)"
 | fn invoke: idempotency key required | Add `--idempotency-key "$(uuidgen)"`. |
 | the function will not start / `exec format error` | The image is not `linux/amd64` (for example built on an Apple-silicon Mac): rebuild with `docker buildx build --platform linux/amd64 ... --push`, then deploy the new digest. |
 | image pull denied / unauthorized / not found | The package is private (GHCR's default): make it public, or add the pull credential and `image_pull_secret` (step 4). Also check the token still has `read:packages` and the digest is right. |
+| curl token call: `401` / `invalid_grant` (session token) | Check the tenant and username; within about 5 minutes of `vexctl tenant init`, wait a minute and retry. `SESSION` empty means the call failed: rerun it without the `jq` part to see the error (it carries no token). |
+| curl invoke: `401` | The function token expired (about 5 minutes) or was exchanged for another scope: redo step 6b with `vex-fn:invoke`. |
+| curl invoke: `403` | The signed-in user lacks the fn role: `vexctl tenant init --region <region>` as root. |
 | `unknown command` for `generate` or `fn deploy --image` | vexctl is older than v0.10.0: re-run the install script. |
 
 Show any other error as printed and stop; never work around it with another tool.
