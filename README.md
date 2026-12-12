@@ -53,21 +53,30 @@ go test ./...
 ```
 
 Deploy and call it with your own sign-in (`vexctl tenant init --region beta` once gives your root the fn-admin role).
-Build and push the image to any registry you use (GHCR, ECR, GCR, Docker Hub, Harbor, ...) and pass its reference,
-pinned by digest:
+Push the image to a registry you own (your own GHCR, or ECR, GCR, Docker Hub, Harbor, ...); Vextura does not host
+images. Build for `linux/amd64` and pass the reference pinned by digest:
 
 ```sh
-docker build -t ghcr.io/acme/notes:1 . && docker push ghcr.io/acme/notes:1
-vexctl fn deploy --image ghcr.io/acme/notes@sha256:<digest>   # or --image <function>=<ref> per function
+docker buildx build --platform linux/amd64 -t ghcr.io/<you>/notes:1 --push .
+vexctl fn deploy --image ghcr.io/<you>/notes@sha256:<digest>   # or --image <function>=<ref> per function
 vexctl fn invoke notes ListNotes --input '{}' --idempotency-key "$(uuidgen)"
 ```
 
-A private registry: keep a pull credential in your own vault and name its path in `deploy/manifest.json`
-(`"image_pull_secret": "registry/ghcr"`). Vextura pulls with it on every instance start and never stores it:
+The image must be **`linux/amd64`**: on an Apple-silicon Mac a plain `docker build` makes an arm64 image and the
+function will not start. Deploy by digest: the `sha256:` from the push output (or `docker buildx imagetools
+inspect <ref>`).
+
+A GHCR package is **private by default**, even when its GitHub repository is public. Either make it public
+(GitHub > Packages > your package > Package settings > Change visibility > Public), or keep it private and give
+Vextura a pull credential: a GitHub token with the `read:packages` scope only, kept in your own vault (type it
+hidden, press Enter), with `"image_pull_secret": "registry/ghcr"` in `deploy/manifest.json`:
 
 ```sh
-printf '%s' '{"username":"bot","password":"<token>"}' | vexctl secret put --region beta registry/ghcr
+read -rs TOKEN; printf '{"username":"<github-user>","password":"%s"}' "$TOKEN" | vexctl secret put --region beta registry/ghcr; unset TOKEN
 ```
+
+Vextura pulls with it on every instance start and never stores it. Another private registry works the same way
+with its own username and token.
 
 Your code sees the caller's verified tenant (`domain.TenantFrom(ctx)`); scope your data by it. Files headed
 `Code generated ... DO NOT EDIT` are regenerated; the others are yours.

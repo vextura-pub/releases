@@ -20,7 +20,8 @@ user in their own terminal. The region comes from the user's onboarding (vextura
   role that `fn deploy` and `fn invoke` need.
 - Go 1.25 or later (`go version`).
 - The Smithy CLI (`smithy --version`), or the contract as a Smithy JSON AST file (`--contract model.json`).
-- Docker (or another OCI image builder) and push access to a container registry the user already uses.
+- Docker with buildx, and push access to a container registry the user owns (for example their own GHCR,
+  `ghcr.io/<github-user>`). Vextura does not host images.
 - The generate channel that the vexctl install script installs (in `~/.vex/v2`, or under
   `$VEX_VEXCTL_STORE_DSN` when set). If `vexctl generate` says "no codegen channel ... install it", ask the
   user to re-run the vexctl install script from the Vextura releases page (the plugin's README links it).
@@ -75,31 +76,39 @@ echo '{"id":"1","version":"2","type":"fn.invoke","tenant":"t","operation":"<Op>"
 
 ## 4. Build, push, pin by digest
 
-The user builds and pushes to their own registry (any: GHCR, ECR, GCR, Docker Hub, Harbor, ...), then reads
-the pushed digest:
+The user builds and pushes to a registry they own (their own GHCR, or ECR, GCR, Docker Hub, Harbor, ...).
+Vextura does not host images. **The image must be `linux/amd64`**: on an Apple-silicon Mac a plain `docker
+build` makes an arm64 image and the function will not start. Build and push in one step:
 
 ```sh
-docker build -t <registry>/<org>/<svc>:<tag> . && docker push <registry>/<org>/<svc>:<tag>
-docker inspect --format '{{index .RepoDigests 0}}' <registry>/<org>/<svc>:<tag>
+docker buildx build --platform linux/amd64 -t ghcr.io/<github-user>/<svc>:<tag> --push .
+docker buildx imagetools inspect ghcr.io/<github-user>/<svc>:<tag>
 ```
 
-Deploy the `<registry>/<org>/<svc>@sha256:<digest>` reference that prints, never a moving tag.
+Deploy by digest: take the `sha256:` digest from the push output (or the `Digest:` line of `imagetools
+inspect`) and use `ghcr.io/<github-user>/<svc>@sha256:<digest>`, never a moving tag.
 
-**Private registry** (skip when the image is public): the user stores a pull credential in their own vault
-and names its path in `deploy/manifest.json` as `"image_pull_secret": "registry/<name>"`. Ask the user to
-run, in their own terminal (the token is typed at a hidden prompt):
+**GHCR packages are private by default**, even when the GitHub repository is public. Choose one:
+
+1. Make the package public: GitHub > Packages > the package > Package settings > Change visibility > Public.
+   Nothing else is needed.
+2. Keep it private and give Vextura a pull credential: a GitHub token with the `read:packages` scope only,
+   stored in the user's own vault, and named in `deploy/manifest.json` as
+   `"image_pull_secret": "registry/ghcr"`. Ask the user to run, in their own terminal (the token is typed at a
+   hidden prompt):
 
 ```sh
-read -rs TOKEN; printf '{"username":"<registry-user>","password":"%s"}' "$TOKEN" | vexctl secret put --region <region> registry/<name>; unset TOKEN
+read -rs TOKEN; printf '{"username":"<github-user>","password":"%s"}' "$TOKEN" | vexctl secret put --region <region> registry/ghcr; unset TOKEN
 ```
 
-Vextura pulls the image with it on every instance start and does not keep it. Pulling from any registry,
-public or private, is supported; the function runs in a sandbox.
+Another private registry works the same way with its own username and token, under `registry/<name>`.
+Vextura pulls the image with that credential on every instance start and does not keep it; the function runs
+in a sandbox.
 
 ## 5. Deploy, list, invoke
 
 ```sh
-vexctl fn deploy --image <registry>/<org>/<svc>@sha256:<digest>
+vexctl fn deploy --image ghcr.io/<github-user>/<svc>@sha256:<digest>
 vexctl fn list
 vexctl fn invoke <function> <Op> --input '{}' --idempotency-key "$(uuidgen)"
 ```
@@ -129,7 +138,8 @@ vexctl fn invoke <function> <Op> --input '{}' --idempotency-key "$(uuidgen)"
 | `login required` | Not signed in: run vextura-onboard (or `vexctl login` in the user's terminal). |
 | fn deploy or invoke: forbidden / missing role | The root has no fn-admin yet: `vexctl tenant init --region <region>` as root, then retry. |
 | fn invoke: idempotency key required | Add `--idempotency-key "$(uuidgen)"`. |
-| the function fails to start: image pull refused | Private image without a pull credential, a wrong `image_pull_secret` path, or an expired registry token: redo the private-registry step. |
+| the function will not start / `exec format error` | The image is not `linux/amd64` (for example built on an Apple-silicon Mac): rebuild with `docker buildx build --platform linux/amd64 ... --push`, then deploy the new digest. |
+| image pull denied / unauthorized / not found | The package is private (GHCR's default): make it public, or add the pull credential and `image_pull_secret` (step 4). Also check the token still has `read:packages` and the digest is right. |
 | `unknown command` for `generate` or `fn deploy --image` | vexctl is older than v0.10.0: re-run the install script. |
 
 Show any other error as printed and stop; never work around it with another tool.
