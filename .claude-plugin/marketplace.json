@@ -6,8 +6,8 @@
     {
       "name": "vextura",
       "source": "./plugin",
-      "version": "0.2.2",
-      "description": "Interview -> Smithy contract -> your tenant's own MCP server, connected to Claude Code."
+      "version": "0.3.0",
+      "description": "Onboard, then either interview -> Smithy contract -> your tenant's own MCP server in Claude Code, or generate a service from your contract -> deploy it as your tenant's function -> invoke it."
     }
   ]
 }

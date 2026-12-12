@@ -46,6 +46,10 @@ vexctl contract submit vextura/<svc>/smithy/<svc>.smithy
 It plans (a dry run), then applies exactly that plan for the signed-in tenant. Report the plan lines and
 the applied result. A failure names the claim that failed: show it and stop.
 
+The result lists `vextura.apigw#gwRoute` under `unclaimed_traits`. That is expected, not an error: Vextura
+does not publish a public REST route on its gateway for a customer contract yet. The MCP tools are created
+and work; tell the user so and go on.
+
 ## 4. Connect Claude Code
 
 ```sh
@@ -62,3 +66,10 @@ Reply with:
 - the MCP URL `vexctl mcp connect` printed;
 - the tool names: the tool resources the submit result lists (vex-mcp names them `<endpoint>__<tool>`);
 - that `/mcp` in Claude Code shows the server, and that the API keeps running on the user's own host.
+
+## Not available yet (say so when asked; do not promise or work around it)
+
+- MCP tools that call the tenant's own Vextura functions (code Vextura runs, from vextura-function): not
+  yet. Tools call an API the user hosts.
+- A public REST endpoint on the Vextura gateway for the user's contract (the unclaimed `gwRoute` above).
+- Upgrading vexctl in place: there is no upgrade command; re-run the vexctl install script.

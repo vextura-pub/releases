@@ -79,8 +79,9 @@ claude plugin marketplace add vextura-pub/releases
 claude plugin install vextura@vextura
 ```
 
-Then tell Claude Code: "I want to start with Vextura" (no tenant yet) or "I want Claude to use my orders API".
-The plugin walks you through it (requires vexctl v0.5.1 or later):
+Then tell Claude Code: "I want to start with Vextura" (no tenant yet), "I want Claude to use my orders API", or
+"generate a service from my contract and deploy it". The plugin walks you through it (requires vexctl v0.10.0 or
+later: `generate` and `fn deploy --image` need it; re-run the install script above to get it):
 
 | Skill | Does |
 |---|---|
@@ -88,10 +89,16 @@ The plugin walks you through it (requires vexctl v0.5.1 or later):
 | `vextura-interview` | at most 5 questions, then `vextura/<svc>/story.md` with acceptance criteria |
 | `vextura-contract` | writes `vextura/<svc>/smithy/<svc>.smithy` and checks it with `vexctl contract validate` |
 | `vextura-connect` | `vexctl login`, `vexctl secret put` (stdin), `vexctl contract submit`, `vexctl mcp connect` |
+| `vextura-function` | `vexctl generate` from your contract and story, implement `application/`, `go test`, push the image to your registry (pinned by digest), `vexctl fn deploy --image`, `vexctl fn list`, `vexctl fn invoke` |
 
 You keep hosting your API. Vextura turns its contract into MCP tools on your own tenant and calls your API.
 If your API needs a key, it is kept in your tenant's vault ([user guide](docs/onboarding.md#api-keys)). Passwords and API keys are typed by you in your own terminal
 and reach `vexctl` on stdin only: no skill asks for them in the chat or puts them on a command line.
+
+Not available yet (the skills say so and never promise it): Claude tools that call your tenant's own functions; a
+public REST endpoint on the Vextura gateway for your contract (so `vexctl contract submit` lists
+`vextura.apigw#gwRoute` under `unclaimed_traits`: expected, your MCP tools work); upgrading vexctl in place
+(re-run the install script).
 
 ## Support
 

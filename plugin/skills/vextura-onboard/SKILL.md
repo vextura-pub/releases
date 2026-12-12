@@ -1,6 +1,6 @@
 ---
 name: vextura-onboard
-description: Self-service onboarding for a user with no Vextura tenant yet: gather the tenant details, have the user sign up, initialise the tenant and sign this machine in with vexctl in their own terminal, and check the session. Use first, when the user wants to start with Vextura, has no tenant or account, or vextura-connect finds no sign-in. Step 0 (vextura-onboard -> vextura-interview -> vextura-contract -> vextura-connect).
+description: Self-service onboarding for a user with no Vextura tenant yet: gather the tenant details, have the user sign up, initialise the tenant and sign this machine in with vexctl in their own terminal, and check the session. Use first, when the user wants to start with Vextura, has no tenant or account, or vextura-connect finds no sign-in. Step 0 (vextura-onboard -> vextura-interview -> vextura-contract -> vextura-connect, or vextura-onboard -> vextura-function).
 ---
 
 # vextura-onboard
@@ -79,5 +79,10 @@ Show any other error as printed and stop; never work around it with another tool
 
 ## Reply
 
-Reply with the tenant, the signed-in user and what `vexctl auth status` shows, then continue: to describe
-an API for Claude, vextura-interview; with a validated contract already, vextura-connect.
+Reply with the tenant, the signed-in user and what `vexctl auth status` shows, then offer the two next
+paths and let the user choose:
+
+1. **Claude uses an API you host**: vextura-interview -> vextura-contract -> vextura-connect (your API's
+   operations become Claude tools). With a validated contract already, go straight to vextura-connect.
+2. **Vextura runs your code**: vextura-function (generate a Go service from a contract and story, push its
+   image to your registry, deploy it as your tenant's function, invoke it with vexctl).
