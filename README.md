@@ -89,7 +89,7 @@ for a short-lived function token at `$GW/auth/auth/token` (audience `vex-fn`, sc
 
 Your functions can also be Claude's MCP tools: grant `vex-mcp` (the tenant's choice; `vexctl tenant init` does it
 by default), submit a contract whose operations carry `@vexFn`, then `vexctl mcp connect`. See the
-[user guide](docs/onboarding.md#claude-tools-for-your-functions) (vexctl v0.12.1 or later).
+[user guide](docs/onboarding.md#claude-tools-for-your-functions) (vexctl v0.13.0 or later).
 
 ## Claude Code plugin
 
@@ -99,7 +99,7 @@ claude plugin install vextura@vextura
 ```
 
 Then tell Claude Code: "I want to start with Vextura" (no tenant yet), "I want Claude to use my orders API", or
-"generate a service from my contract and deploy it". The plugin (0.6.0) walks you through it (requires vexctl v0.12.1 or
+"generate a service from my contract and deploy it". The plugin (0.6.1) walks you through it (requires vexctl v0.13.0 or
 later: `generate`, `fn deploy --image` and `tool grant|list|revoke` need it; re-run the install script above to get it):
 
 | Skill | Does |
