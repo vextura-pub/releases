@@ -22,7 +22,7 @@ curl -fsSL https://raw.githubusercontent.com/vextura-pub/releases/main/install.s
 macOS or Linux, arm64 or amd64. The script checks the SHA-256 checksum and installs to `~/.local/bin`; set
 `VEXCTL_DIR` to install elsewhere, and make sure that folder comes first on your `PATH`
 (`export PATH=~/.local/bin:$PATH`). Check with `which vexctl`. Running `vexctl` alone prints every command.
-This guide needs vexctl v0.10.0 or later (`generate` and `fn deploy --image` need it). The script also installs
+This guide needs vexctl v0.12.1 or later. The script also installs
 the service generator (`~/.vex/v2/codegen`). There is no upgrade command: to upgrade, run the script again.
 
 ## 2. Create your tenant

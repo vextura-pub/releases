@@ -1,0 +1,7 @@
+# Repo identity (delivery §10). Owner confirmed 2026-12-12 (DECISION CG-MCP-8). Never add ports, IPs or URLs here (R1).
+service: releases
+owner_team: platform-portal
+type: content
+# Public customer surface: install.sh, docs/onboarding.md, README.md and the Claude Code plugin marketplace
+# (plugin/, .claude-plugin/). vexctl binaries are GitHub release assets (vexctl-v<semver>: four
+# vexctl_<os>_<arch>.tar.gz and SHA256SUMS), built from the vexturaai/vexctl tag of the same version.
