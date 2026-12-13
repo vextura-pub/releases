@@ -5,7 +5,7 @@ description: Self-service onboarding for a user with no Vextura tenant yet: gath
 
 # vextura-onboard
 
-The entry point for a new customer. Every step runs `vexctl` (v0.5.0 or later) on the user's machine.
+The entry point for a new customer. Every step runs `vexctl` (v0.12.1 or later) on the user's machine.
 Never ask for, echo, or pass a password on a command line or in the chat: the user types it at a hidden
 prompt in their own terminal and it reaches `vexctl` on stdin only.
 
@@ -47,6 +47,11 @@ already-set):
 ```sh
 vexctl tenant init --region <region>
 ```
+
+The last step is a default the user may refuse: it grants the platform's MCP tool (`vex-mcp`) permission to
+invoke the tenant's own functions on behalf of the tenant's users, printed as `vex-iam binding
+b-tool-vex-mcp-fn-invoker (tool vex-mcp): created` with its revoke command. Tell the user it is their choice
+and how to manage it (vextura-function, "Your tool grant"). To initialise without it, add `--no-tool-grant`.
 
 ## 4. Sign this machine in
 

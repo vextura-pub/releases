@@ -1,7 +1,7 @@
 # Vextura user guide: onboarding
 
 This guide takes a new customer from nothing to Claude calling their own API (sections 1-7), or to Vextura
-running their own code as a function (section 8). For a 10-minute walkthrough
+running their own code as a function and Claude calling it as MCP tools (section 8). For a 10-minute walkthrough
 with a ready-made example, see the [quick start](../demo/README.md).
 
 **How it works.** You keep hosting your API. You describe it in a contract (a short Smithy file). Vextura
@@ -45,6 +45,10 @@ vexctl tenant init --region beta
 Run it once after signup. It creates the tenant's default roles (`mcp-admin` for the root, `mcp-user` for
 people who only use the tools, `trait-service` which lets Vextura apply your contracts) and the token
 settings. It is safe to run again, and you should after upgrading `vexctl`: it updates the roles.
+
+It also grants Vextura's MCP tool (`vex-mcp`) permission to invoke your tenant's own functions (section 8), and
+prints the revoke command. That grant is your choice: add `--no-tool-grant` to set up the tenant without it, and
+see, revoke or grant it again at any time ([Your tool grant](#your-tool-grant-your-choice)).
 
 ## 4. Sign in
 
@@ -194,6 +198,11 @@ vexctl fn list
 vexctl fn invoke notes ListNotes --input '{}' --idempotency-key "$(uuidgen)"
 ```
 
+Give the **full image reference**, registry host included (`ghcr.io/<you>/notes@sha256:<digest>`), on
+`--image` and in the manifest's `image`. A bare reference without the registry host (`<you>/notes@sha256:…`)
+deploys, but every invoke of that function then fails with `DependencyUnavailable`. `vexctl fn list` shows the
+reference each function runs.
+
 `fn invoke` needs `--idempotency-key`: a new key for each distinct call. The image must be **`linux/amd64`**: on an Apple-silicon Mac a plain `docker build` makes an arm64 image and the
 function will not start. Deploy by digest: the `sha256:` from the push output (or `docker buildx imagetools
 inspect <ref>`).
@@ -237,10 +246,84 @@ same key again replays the recorded result. To read a result later, exchange a t
 token expires (about 5 minutes), run step b again. Calling your functions from your own backend with a machine
 account is not documented yet.
 
+### Your tool grant (your choice)
+
+Your tenant decides whether Vextura's MCP tool (`vex-mcp`) may invoke your functions for your tenant's users.
+`vexctl tenant init` grants it by default (section 3); you can see it, revoke it and grant it again at any time.
+The grant is a binding your tenant owns (role `tool-fn-invoker`, every function of your tenant in that region).
+It lets `vex-mcp` call your functions only, never read your secrets (that is the separate `vexctl secret grant`).
+Run these as your tenant's root:
+
+```sh
+vexctl tool list                          # vex-mcp  b-tool-vex-mcp-fn-invoker  tool-fn-invoker  <scope>
+vexctl tool revoke vex-mcp                # remove it: Claude tools on your functions are refused from now on
+vexctl tool grant vex-mcp --region beta   # grant it again
+```
+
+`tool list` shows only the header row when there is no grant. A rerun of `vexctl tenant init` keeps your revoke
+(it prints `skipped: revoked by tenant`); `tool grant` is the only way back.
+
+### Claude tools for your functions
+
+Your deployed functions can be Claude's MCP tools: one tool per operation, called on your own tenant with the
+caller's sign-in. You need the tool grant above and a contract that names your function. This is a different
+contract from section 5: `@vexMcpService` without `targetUrl`, and `@vexFn` on each operation with `name` set to
+the function you deployed (as `vexctl fn list` shows it). For a function `sample-echo`, `echo.smithy`:
+
+```smithy
+$version: "2"
+
+namespace acme.echo
+
+use vextura.mcp#vexMcpService
+use vextura.fn#vexFn
+
+/// My echo function as Claude tools.
+@vexMcpService
+service EchoFn {
+    version: "1"
+    operations: [Echo]
+}
+
+/// Echo a message back with the caller's tenant.
+@vexFn(name: "sample-echo", runtime: "docker")
+operation Echo {
+    input := {
+        @required
+        message: String
+    }
+    output := {
+        message: String
+        tenant: String
+    }
+}
+```
+
+Deploy the function first (above, full image reference), then submit the contract and connect Claude Code:
+
+```sh
+vexctl tool list                                   # vex-mcp must be granted
+vexctl contract submit echo.smithy --dry-run       # the plan, nothing applied
+vexctl contract submit echo.smithy                 # creates one tool per operation
+vexctl contract status                             # IN_SYNC, HEALTHY
+vexctl mcp connect                                 # section 7
+```
+
+- **Skip `vexctl contract validate` for this contract.** Its offline checks still expect the section 5 style and
+  wrongly reject a function contract (`no-platform-fn`, `target-url-required`, `http-binding`). `contract
+  submit` does not run them; Vextura checks the contract when you submit.
+- **Tool names are `<endpoint>__<tool>`.** The contract above gives the tool `echo__echo_echo`. In Claude Code,
+  `/mcp` lists your tenant's tools by name.
+- **A submit is your tenant's complete set of tools** (section 6): submit your function contracts and your API
+  contracts together.
+- After `vexctl tool revoke vex-mcp` a call of the tool returns an error (`vex-fn refused the function call for
+  the caller's tenant`); after `vexctl tool grant vex-mcp --region beta` it works again, with no new submit.
+
 ## 9. Claude Code plugin (optional)
 
-The plugin (0.4.0, needs vexctl v0.10.0) lets Claude Code walk you through the same steps, including running
-your code as a function and calling it directly with curl (the `vextura-function` skill):
+The plugin (0.6.0, needs vexctl v0.12.1) lets Claude Code walk you through the same steps, including running
+your code as a function, calling it directly with curl, managing your tool grant and making your function
+Claude's MCP tools (the `vextura-function` skill).
 
 ```sh
 claude plugin marketplace add vextura-pub/releases
@@ -282,7 +365,6 @@ or submit is needed.
 
 ## Not available yet
 
-- MCP tools (Claude tools) that call your tenant's own functions: tools call an API you host (sections 5-7).
 - Public REST endpoints on the Vextura gateway for your contracts (the unclaimed `gwRoute`, section 6).
 - `vexctl upgrade`: run the install script again (section 1).
 
@@ -304,6 +386,10 @@ or submit is needed.
 | curl invoke: `401` | The function token expired (about 5 minutes) or has another scope: run step b again with `vex-fn:invoke`. |
 | `fn invoke` refuses the call without an idempotency key | Add `--idempotency-key "$(uuidgen)"`. |
 | The function will not start / `exec format error` | The image is not `linux/amd64`: rebuild with `docker buildx build --platform linux/amd64 ... --push` and deploy the new digest. |
+| Every `fn invoke` (or Claude tool call) of a deployed function fails with `DependencyUnavailable` | The image reference has no registry host: deploy again with the full reference (`ghcr.io/<you>/<image>@sha256:<digest>`, section 8). |
+| `contract validate` says `no-platform-fn` or `target-url-required` for a `@vexFn` contract | Expected for a function contract: skip validate and run `contract submit` (section 8). |
+| A Claude tool on your function returns `vex-fn refused the function call for the caller's tenant` | Your tenant has revoked the tool grant: `vexctl tool list`; `vexctl tool grant vex-mcp --region beta` if you want it back. |
+| `unknown command` for `tool list`, `tool grant` or `tool revoke` | `vexctl` is older than v0.12.1: run the install script again (section 1). |
 | Image pull denied / unauthorized | The GHCR package is private (the default): make it public, or add the `read:packages` pull secret and `image_pull_secret` (section 8). |
 
 ## Command reference
@@ -311,7 +397,7 @@ or submit is needed.
 | Command | Does |
 |---|---|
 | `vexctl signup …` | create a tenant and its root user |
-| `vexctl tenant init --region R` | default roles and token settings (idempotent) |
+| `vexctl tenant init --region R [--no-tool-grant]` | default roles, token settings and the `vex-mcp` tool grant (idempotent, keeps a revoke) |
 | `vexctl login …` / `vexctl logout` | sign in this machine / delete its account |
 | `vexctl auth status` | current sign-in |
 | `vexctl role list` | your tenant's roles |
@@ -325,8 +411,11 @@ or submit is needed.
 | `vexctl mcp connect` | add your MCP server to Claude Code |
 | `vexctl mcp token` | the sign-in header Claude Code uses |
 | `vexctl generate --contract smithy/ --story story.md` | a Go service from your contract and story |
-| `vexctl fn deploy [manifest] --image REF` | deploy your function (image pinned by digest; default `deploy/manifest.json`) |
+| `vexctl fn deploy [manifest] --image REF` | deploy your function (full image reference pinned by digest; default `deploy/manifest.json`) |
 | `vexctl fn list` | your tenant's functions |
 | `vexctl fn invoke FN OP --input JSON --idempotency-key K` | call one operation of your function |
+| `vexctl tool list` | the tool grants your tenant holds |
+| `vexctl tool revoke vex-mcp` | stop Claude tools invoking your functions |
+| `vexctl tool grant vex-mcp --region R` | let Claude tools invoke your functions again |
 
 Every command takes `--profile P` to keep several sign-ins apart, and most take `-o json`.
