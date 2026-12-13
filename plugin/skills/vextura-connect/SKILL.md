@@ -50,6 +50,11 @@ The result lists `vextura.apigw#gwRoute` under `unclaimed_traits`. That is expec
 does not publish a public REST route on its gateway for a customer contract yet. The MCP tools are created
 and work; tell the user so and go on.
 
+Tools for the tenant's own Vextura functions (code Vextura runs, not an API the user hosts) use a different
+contract, with `@vextura.fn#vexFn` instead of `targetUrl`, and depend on the tenant's tool grant, which is the
+tenant's choice (`vexctl tool list` shows it, `vexctl tool revoke vex-mcp` removes it): follow vextura-function,
+step 7.
+
 ## 4. Connect Claude Code
 
 ```sh
@@ -69,9 +74,5 @@ Reply with:
 
 ## Not available yet (say so when asked; do not promise or work around it)
 
-- Creating MCP tools for the tenant's own Vextura functions (code Vextura runs, from vextura-function): not
-  yet from vexctl; `contract submit` creates tools for an API the user hosts. The separate grant that lets
-  `vex-mcp` invoke the tenant's functions is the tenant's choice: `vexctl tool list` shows it and
-  `vexctl tool revoke vex-mcp` removes it (vextura-function, "Your tool grant").
 - A public REST endpoint on the Vextura gateway for the user's contract (the unclaimed `gwRoute` above).
 - Upgrading vexctl in place: there is no upgrade command; re-run the vexctl install script.

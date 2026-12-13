@@ -321,9 +321,9 @@ vexctl mcp connect                                 # section 7
 
 ## 9. Claude Code plugin (optional)
 
-The plugin (0.5.0, needs vexctl v0.11.0) lets Claude Code walk you through the same steps, including running
-your code as a function, calling it directly with curl and managing your tool grant (the `vextura-function`
-skill). Claude tools for your functions (section 8) are not in the plugin yet: follow this guide for them.
+The plugin (0.6.0, needs vexctl v0.12.1) lets Claude Code walk you through the same steps, including running
+your code as a function, calling it directly with curl, managing your tool grant and making your function
+Claude's MCP tools (the `vextura-function` skill).
 
 ```sh
 claude plugin marketplace add vextura-pub/releases
