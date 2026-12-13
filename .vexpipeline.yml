@@ -1,0 +1,25 @@
+# This repo's CI (delivery §3.2). A public content repo outside vexturaai: the operator run gives it no token,
+# so no step names a secret. Offline checks only.
+name: releases-ci
+kind: ci
+tools: [sh, bash, grep, git]
+stages:
+  - name: ci
+    steps:
+      - name: identity
+        timeout: 1m
+        run: grep -qx 'owner_team: platform-portal' vex.yaml
+      - name: install-script
+        timeout: 1m
+        run: |
+          sh -n install.sh
+          # the asset names install.sh downloads are the shape every vexctl-v<semver> release ships
+          grep -q 'asset="vexctl_${os}_${arch}.tar.gz"' install.sh
+          grep -q 'SHA256SUMS' install.sh
+      - name: no-ip-literals
+        timeout: 1m
+        run: |
+          # R1: no IPv4 literal in the public files
+          if grep -nE '(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}([^0-9.]|$)' install.sh README.md docs/*.md vex.yaml; then
+            echo "IP literal found (R1)" >&2; exit 1
+          fi
