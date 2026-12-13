@@ -69,7 +69,9 @@ Reply with:
 
 ## Not available yet (say so when asked; do not promise or work around it)
 
-- MCP tools that call the tenant's own Vextura functions (code Vextura runs, from vextura-function): not
-  yet. Tools call an API the user hosts.
+- Creating MCP tools for the tenant's own Vextura functions (code Vextura runs, from vextura-function): not
+  yet from vexctl; `contract submit` creates tools for an API the user hosts. The separate grant that lets
+  `vex-mcp` invoke the tenant's functions is the tenant's choice: `vexctl tool list` shows it and
+  `vexctl tool revoke vex-mcp` removes it (vextura-function, "Your tool grant").
 - A public REST endpoint on the Vextura gateway for the user's contract (the unclaimed `gwRoute` above).
 - Upgrading vexctl in place: there is no upgrade command; re-run the vexctl install script.

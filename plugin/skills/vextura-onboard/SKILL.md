@@ -48,6 +48,11 @@ already-set):
 vexctl tenant init --region <region>
 ```
 
+The last step is a default the user may refuse: it grants the platform's MCP tool (`vex-mcp`) permission to
+invoke the tenant's own functions on behalf of the tenant's users, printed as `vex-iam binding
+b-tool-vex-mcp-fn-invoker (tool vex-mcp): created` with its revoke command. Tell the user it is their choice
+and how to manage it (vextura-function, "Your tool grant"). To initialise without it, add `--no-tool-grant`.
+
 ## 4. Sign this machine in
 
 Ask the user to run, in their own terminal:

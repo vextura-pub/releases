@@ -9,7 +9,7 @@ The second path on Vextura: instead of Vextura calling an API the user hosts (ve
 vextura-contract -> vextura-connect), Vextura **runs the user's code** as their tenant's function. The code,
 the repository, the CI and the container registry stay the user's.
 
-Every step runs on the user's machine with `vexctl` (v0.10.0 or later); only the optional direct call (step 6) uses `curl`, and only against the user's own tenant. Never ask for, echo, or pass a
+Every step runs on the user's machine with `vexctl` (v0.11.0 or later); only the optional direct call (step 6) uses `curl`, and only against the user's own tenant. Never ask for, echo, or pass a
 password, token or registry credential on a command line or in the chat: secrets go on stdin, typed by the
 user in their own terminal. The region comes from the user's onboarding (vextura-onboard); never guess it.
 
@@ -169,10 +169,32 @@ yet, so do not describe one.
 **End-to-end check** (when the user asks Claude to run their service): `vexctl fn deploy` -> `vexctl fn list`
 -> `vexctl fn invoke` (step 5), then the curl calls above for a raw HTTP test; report both results.
 
+## Your tool grant (the tenant's choice)
+
+The tenant decides whether the platform's MCP tool (`vex-mcp`) may invoke its functions on behalf of the
+tenant's users. `vexctl tenant init` grants it by default; the tenant can see, revoke and grant it again at
+any time. The grant is a binding the tenant owns in its own IAM (role `tool-fn-invoker`, scope: every function
+of the tenant in that region); it lets `vex-mcp` call functions only, never read secrets (that is the separate
+`vexctl secret grant`). Run these as the tenant's root:
+
+```sh
+vexctl tool list
+vexctl tool revoke vex-mcp
+vexctl tool grant vex-mcp --region <region>
+```
+
+- `tool list` shows the grant (`vex-mcp  b-tool-vex-mcp-fn-invoker  tool-fn-invoker  <scope>`), or only the
+  header row when there is none.
+- `tool revoke vex-mcp` deletes every binding that names `vex-mcp` and prints `vex-mcp holds no grant in this
+  tenant now`; from then on its calls to the tenant's functions are refused. Running it again changes nothing.
+- `tool grant vex-mcp --region <region>` creates the grant again (rerunning it prints `already-set`).
+- After a revoke, rerun `tenant init` only with `--no-tool-grant`: without that flag, init grants it again.
+
 ## Not available yet (say so when asked; do not promise or work around it)
 
-- MCP tools (Claude tools) that call the tenant's own functions: not yet. Claude tools today call an API the
-  user hosts (vextura-connect).
+- Creating MCP tools (Claude tools) for the tenant's own functions: not yet from vexctl.
+  `vexctl contract submit` creates tools only for an API the user hosts (vextura-connect). The tool grant above is what such
+  tools will need; managing it already works.
 - A public REST endpoint on the Vextura gateway for the user's contract: not yet. Call the function with
   `vexctl fn invoke`.
 - Upgrading vexctl in place: there is no upgrade command; re-run the install script.
@@ -194,6 +216,8 @@ yet, so do not describe one.
 | curl invoke: `401` | The function token expired (about 5 minutes) or was exchanged for another scope: redo step 6b with `vex-fn:invoke`. |
 | curl invoke: `403` | The signed-in user lacks the fn role: `vexctl tenant init --region <region>` as root. |
 | `unknown command` for `generate` or `fn deploy --image` | vexctl is older than v0.10.0: re-run the install script. |
+| `unknown command` for `tool list`, `tool grant` or `tool revoke` | vexctl is older than v0.11.0: re-run the install script. |
+| the tool grant is back after a revoke | `tenant init` was rerun without `--no-tool-grant`: run `vexctl tool revoke vex-mcp` again, and add `--no-tool-grant` to future init runs. |
 
 Show any other error as printed and stop; never work around it with another tool.
 
