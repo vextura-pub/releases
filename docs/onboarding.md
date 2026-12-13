@@ -22,7 +22,7 @@ curl -fsSL https://raw.githubusercontent.com/vextura-pub/releases/main/install.s
 macOS or Linux, arm64 or amd64. The script checks the SHA-256 checksum and installs to `~/.local/bin`; set
 `VEXCTL_DIR` to install elsewhere, and make sure that folder comes first on your `PATH`
 (`export PATH=~/.local/bin:$PATH`). Check with `which vexctl`. Running `vexctl` alone prints every command.
-This guide needs vexctl v0.12.1 or later. The script also installs
+This guide needs vexctl v0.13.0 or later. The script also installs
 the service generator (`~/.vex/v2/codegen`). There is no upgrade command: to upgrade, run the script again.
 
 ## 2. Create your tenant
@@ -144,8 +144,10 @@ vexctl contract submit orders.smithy       # plans, then applies exactly that pl
 vexctl contract status                     # IN_SYNC when every tool matches the contract
 ```
 
-A submit is the complete desired state of your tenant's tools: tools that are not in the submitted contract
-are deleted. To change a tool, edit the contract and submit it again.
+A contract submit is your tenant's complete set of MCP tools: submit all your contract files together, or the earlier tools are removed.
+Name every file in one command, for example `vexctl contract submit orders.smithy echo.smithy`: the plan shows
+the tools you already have as `UNCHANGED`, and a tool from a file you left out as `DELETE`. To change a tool,
+edit its contract and submit all your files again.
 
 The submit result lists `vextura.apigw#gwRoute` under `unclaimed_traits`. That is expected, not an error:
 Vextura does not publish a public REST route on its gateway for a customer contract yet. Your MCP tools are
@@ -304,7 +306,7 @@ Deploy the function first (above, full image reference), then submit the contrac
 ```sh
 vexctl tool list                                   # vex-mcp must be granted
 vexctl contract submit echo.smithy --dry-run       # the plan, nothing applied
-vexctl contract submit echo.smithy                 # creates one tool per operation
+vexctl contract submit echo.smithy                 # creates one tool per operation; name your other contract files too
 vexctl contract status                             # IN_SYNC, HEALTHY
 vexctl mcp connect                                 # section 7
 ```
@@ -314,14 +316,15 @@ vexctl mcp connect                                 # section 7
   submit` does not run them; Vextura checks the contract when you submit.
 - **Tool names are `<endpoint>__<tool>`.** The contract above gives the tool `echo__echo_echo`. In Claude Code,
   `/mcp` lists your tenant's tools by name.
-- **A submit is your tenant's complete set of tools** (section 6): submit your function contracts and your API
-  contracts together.
+- **A contract submit is your tenant's complete set of MCP tools: submit all your contract files together, or the earlier tools are removed.** See section 6.
+  If you also have API contracts (section 5), submit them with your function contracts in one command, for example
+  `vexctl contract submit orders.smithy echo.smithy`.
 - After `vexctl tool revoke vex-mcp` a call of the tool returns an error (`vex-fn refused the function call for
   the caller's tenant`); after `vexctl tool grant vex-mcp --region beta` it works again, with no new submit.
 
 ## 9. Claude Code plugin (optional)
 
-The plugin (0.6.0, needs vexctl v0.12.1) lets Claude Code walk you through the same steps, including running
+The plugin (0.6.1, needs vexctl v0.13.0) lets Claude Code walk you through the same steps, including running
 your code as a function, calling it directly with curl, managing your tool grant and making your function
 Claude's MCP tools (the `vextura-function` skill).
 
