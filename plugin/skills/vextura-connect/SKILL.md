@@ -46,6 +46,12 @@ vexctl contract submit vextura/<svc>/smithy/<svc>.smithy
 It plans (a dry run), then applies exactly that plan for the signed-in tenant. Report the plan lines and
 the applied result. A failure names the claim that failed: show it and stop.
 
+A contract submit is your tenant's complete set of MCP tools: submit all your contract files together, or the earlier tools are removed. Tools that are not in the
+submitted files get a `DELETE` entry. If the tenant already has tools from another contract (for example a
+function tools contract, vextura-function step 7), name every file in one command:
+`vexctl contract submit vextura/<svc>/smithy/<svc>.smithy <other>.smithy`. If the result has a `DELETE` entry
+the user did not expect, tell them and submit again with all the files.
+
 The result lists `vextura.apigw#gwRoute` under `unclaimed_traits`. That is expected, not an error: Vextura
 does not publish a public REST route on its gateway for a customer contract yet. The MCP tools are created
 and work; tell the user so and go on.

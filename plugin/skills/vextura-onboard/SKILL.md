@@ -5,7 +5,7 @@ description: Self-service onboarding for a user with no Vextura tenant yet: gath
 
 # vextura-onboard
 
-The entry point for a new customer. Every step runs `vexctl` (v0.12.1 or later) on the user's machine.
+The entry point for a new customer. Every step runs `vexctl` (v0.13.0 or later) on the user's machine.
 Never ask for, echo, or pass a password on a command line or in the chat: the user types it at a hidden
 prompt in their own terminal and it reaches `vexctl` on stdin only.
 

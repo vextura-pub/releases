@@ -9,7 +9,7 @@ The second path on Vextura: instead of Vextura calling an API the user hosts (ve
 vextura-contract -> vextura-connect), Vextura **runs the user's code** as their tenant's function. The code,
 the repository, the CI and the container registry stay the user's.
 
-Every step runs on the user's machine with `vexctl` (v0.12.1 or later); only the optional direct call (step 6) uses `curl`, and only against the user's own tenant. Never ask for, echo, or pass a
+Every step runs on the user's machine with `vexctl` (v0.13.0 or later); only the optional direct call (step 6) uses `curl`, and only against the user's own tenant. Never ask for, echo, or pass a
 password, token or registry credential on a command line or in the chat: secrets go on stdin, typed by the
 user in their own terminal. The region comes from the user's onboarding (vextura-onboard); never guess it.
 
@@ -254,6 +254,13 @@ It plans, then applies that plan. Each tool shows as a `CREATE` entry with `reso
 function itself comes from `vexctl fn deploy`, not from submit). Submitting the same file again changes
 nothing; after a contract change, submit again.
 
+**A contract submit is your tenant's complete set of MCP tools: submit all your contract files together, or the earlier tools are removed.** Tools that are not in the
+submitted files get a `DELETE` entry. If the tenant already has tools from another contract (an API contract
+from vextura-connect, or another tools contract), name every file in one command, for example
+`vexctl contract submit smithy/<svc>-tools.smithy vextura/<other>/smithy/<other>.smithy`; the result shows the
+existing tools as `UNCHANGED`. When the tenant may already have tools, run the same command with `--dry-run`
+first and read its `DELETE` entries; if one is unexpected, tell the user and add the missing file.
+
 **d. Connect Claude Code** (once per project or machine):
 
 ```sh
@@ -289,7 +296,7 @@ choice: leave it the way the user wants it.
 | fn invoke or a tool call: `DependencyUnavailable` right after a successful deploy | The image was deployed without its registry host (`<user>/<svc>:<tag>`): `vexctl fn deploy --image <function>=<registry>/<user>/<svc>@sha256:<digest>` with the full reference (step 5). |
 | `contract validate` on the tools contract: `no-platform-fn`, `target-url-required`, `http-binding` | A known bug for function tools contracts: skip validate and run `vexctl contract submit` (step 7b). |
 | a tool answers `the tool call was not made: vex-fn refused the function call for the caller's tenant` | The tenant's tool grant is revoked: `vexctl tool grant vex-mcp --region <region>` if the user wants the tools to work (it is their choice). |
-| a tool is missing from `/mcp` | Submit the tools contract again and check its `CREATE` entries; the tool name is `<endpoint>__<tool>` (step 7d). |
+| a tool is missing from `/mcp` | Usually a later submit of a different contract removed it (a submit is the tenant's complete set of tools): submit all the contract files together in one `vexctl contract submit` and check its `CREATE` entries; the tool name is `<endpoint>__<tool>` (step 7c, 7d). |
 | fn invoke: idempotency key required | Add `--idempotency-key "$(uuidgen)"`. |
 | the function will not start / `exec format error` | The image is not `linux/amd64` (for example built on an Apple-silicon Mac): rebuild with `docker buildx build --platform linux/amd64 ... --push`, then deploy the new digest. |
 | image pull denied / unauthorized / not found | The package is private (GHCR's default): make it public, or add the pull credential and `image_pull_secret` (step 4). Also check the token still has `read:packages` and the digest is right. |
