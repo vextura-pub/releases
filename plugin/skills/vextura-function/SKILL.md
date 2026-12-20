@@ -123,6 +123,11 @@ vexctl fn invoke <function> <Op> --input '{}' --idempotency-key "$(uuidgen)"
 - `fn invoke` needs `--idempotency-key`: a new key per distinct call; the same key repeats the same call.
   `--input` is the operation's input as JSON. A call takes about two seconds; the result shows the caller's
   tenant.
+- **Logs:** what the function writes to **stderr** during a call comes back with that call. `fn invoke` and
+  `vexctl fn invocation get <id>` print `log_tail` (the last 4 KiB of that invocation's stderr) and
+  `log_truncated: true` when earlier output was cut; `-o json` carries both fields. No stderr, no `log_tail`.
+  Stdout stays the function's reply channel: log to stderr only. **Never write secrets, tokens or passwords to
+  stderr**: the tail is stored with the invocation and shown to anyone in the tenant who can read it.
 
 ## 6. Call your function directly (curl, or from your own code)
 
@@ -157,9 +162,17 @@ The token path really is `/auth/auth/token` (the gateway's `/auth` prefix, then 
 printf 'Authorization: Bearer %s\n' "$FNTOKEN" | curl -sS -X POST "$GW/fn/tenants/$T/functions/$FN/invocations" -H @- -H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen)" --data '{"operation":"<Op>","input":{}}'
 ```
 
-It answers `200` with `{id, tenant, function, operation, status, output, started_at, finished_at}`: `status` is
-`succeeded` (read `output`) or `failed`. Use a new `Idempotency-Key` per distinct call; sending the same key
+It answers `200` with `{id, tenant, function, operation, status, output, started_at, finished_at}`, plus
+`log_tail` and `log_truncated` when the function wrote to stderr (step 5, Logs): `status` is `succeeded` (read
+`output`) or `failed`. Use a new `Idempotency-Key` per distinct call; sending the same key
 again replays the recorded result instead of running the operation again.
+
+**Public `/t/` routes** (a `@gwRoute` under `/t/<tenant>/<function>/...`, served by the gateway) take the tenant's
+**session token** (step a, the password-grant token `vexctl login` holds), not the function token of step b, which
+is for `/fn/tenants/...` invocations only and is refused on `/t/` routes. Send it the same way, from stdin:
+`printf 'Authorization: Bearer %s\n' "$SESSION" | curl -sS -X POST "$GW/t/$T/$FN/<path>" -H @- ...`. The path must start
+with `/t/<tenant>/<function>/` where `<function>` is the operation's `@gwUpstream(kind: "fn", name: ...)`; `vexctl
+contract plan` and `submit` refuse any other path before calling anything (exit 4).
 
 **Read a result later** with a function token exchanged with `scope=vex-fn:read` (step b), and the `id` from
 the invoke answer:

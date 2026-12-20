@@ -21,6 +21,7 @@ namespace acme.orders
 use vextura.mcp#vexMcpService
 use vextura.mcp#vexMcp
 use vextura.apigw#gwRoute
+use vextura.apigw#gwUpstream
 
 /// Orders of the acme shop.
 @vexMcpService(
@@ -34,7 +35,8 @@ service Orders {
 
 /// List the most recent orders, newest first.
 @readonly
-@gwRoute(path: "/orders", method: "GET")
+@gwRoute(path: "/t/<tenant>/orders-fn/orders", method: "GET")
+@gwUpstream(kind: "fn", name: "orders-fn")
 @http(method: "GET", uri: "/orders")
 operation ListOrders {
     output := {
@@ -45,7 +47,8 @@ operation ListOrders {
 
 /// One order by its id. Not found when there is no such order.
 @readonly
-@gwRoute(path: "/orders/{id}", method: "GET")
+@gwRoute(path: "/t/<tenant>/orders-fn/orders/{id}", method: "GET")
+@gwUpstream(kind: "fn", name: "orders-fn")
 @http(method: "GET", uri: "/orders/{id}")
 operation GetOrder {
     input := {
@@ -75,9 +78,15 @@ Rules:
   (no credentials, query or fragment). `credentialRef` is `vault:<path>` (a reference to the user's own
   vault, never the secret); omit it when the API needs no credential.
 - **Every exposed operation** has `///` documentation, `@http(method, uri)` (how the tool calls the API) and
-  `@gwRoute(path, method)` with the same values (it publishes the operation). `@readonly` on reads.
+  `@gwRoute(path, method)` (it publishes the operation) and `@gwUpstream(kind: "fn", name: "<function>")`.
+  `@readonly` on reads.
+- **Route paths.** Tenant routes live under `/t/<your-tenant>/<function>/<path>`, `<function>` being the
+  `@gwUpstream` function name; `vexctl` fills the tenant from your profile: write the real tenant slug in the
+  file (the one you signed in with). The gateway refuses any other path, so `contract validate` (with
+  `--profile`), `contract plan` and `contract submit` refuse it first, before any call (exit 4), naming the
+  expected prefix. Keep `@http(uri)` as the API's own path (`/orders`): only `@gwRoute` carries the prefix.
 - **Hide an operation** from Claude with `@vexMcp(exclude: "true")`.
-- Static paths before parameterized siblings (`/orders/search` before `/orders/{id}`).
+- Static paths before parameterized siblings (`/t/<tenant>/orders-fn/orders/search` before `.../orders/{id}`).
 - No `@vexFn`: in this version the user's own API serves every operation.
 
 ## Validate, and loop
@@ -87,6 +96,7 @@ vexctl contract validate vextura/<svc>/smithy/<svc>.smithy
 ```
 
 Fix every `error` finding and run it again until it exits 0. Read `warning` findings to the user. Then
+`vexctl contract validate --profile <profile> ...` checks the route prefix against your tenant, then
 `vexctl contract plan vextura/<svc>/smithy/<svc>.smithy` (needs `vexctl login`) is the authoritative check:
 Vextura's own dry run, which writes nothing. Show its plan (the tools it would create) and go to
 vextura-connect.

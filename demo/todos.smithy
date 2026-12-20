@@ -4,6 +4,7 @@ namespace acme.todos
 
 use vextura.mcp#vexMcpService
 use vextura.apigw#gwRoute
+use vextura.apigw#gwUpstream
 
 /// To-do items of the Acme team.
 @vexMcpService(
@@ -16,7 +17,9 @@ service Todos {
 
 /// List all to-do items.
 @readonly
-@gwRoute(path: "/todos", method: "GET")
+// Replace <tenant> with your tenant slug and todos-fn with your function: routes live under /t/<tenant>/<function>/.
+@gwRoute(path: "/t/<tenant>/todos-fn/todos", method: "GET")
+@gwUpstream(kind: "fn", name: "todos-fn")
 @http(method: "GET", uri: "/todos")
 operation ListTodos {
     output := {
@@ -27,7 +30,9 @@ operation ListTodos {
 
 /// One to-do item by its numeric id (1-200). Not found when there is no such item.
 @readonly
-@gwRoute(path: "/todos/{id}", method: "GET")
+// Replace <tenant> and todos-fn as above.
+@gwRoute(path: "/t/<tenant>/todos-fn/todos/{id}", method: "GET")
+@gwUpstream(kind: "fn", name: "todos-fn")
 @http(method: "GET", uri: "/todos/{id}")
 operation GetTodo {
     input := {
