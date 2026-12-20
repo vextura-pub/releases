@@ -69,7 +69,9 @@ curl -fsSLO https://raw.githubusercontent.com/vextura-pub/releases/main/demo/tod
 ```
 
 Open [`todos.smithy`](todos.smithy): `targetUrl` says where the API is, and it describes two operations. The
-`///` comments become the tool descriptions Claude reads.
+`///` comments become the tool descriptions Claude reads. Routes live under `/t/<tenant>/<function>/`: replace
+`<tenant>` with your tenant slug and `todos-fn` with your function name before `contract plan`; vexctl v0.19.5 or later
+refuses a route outside your tenant's path space before calling anything.
 
 ## 6. Check and preview
 
