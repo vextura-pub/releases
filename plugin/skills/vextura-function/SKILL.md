@@ -9,7 +9,7 @@ The second path on Vextura: instead of Vextura calling an API the user hosts (ve
 vextura-contract -> vextura-connect), Vextura **runs the user's code** as their tenant's function. The code,
 the repository, the CI and the container registry stay the user's.
 
-Every step runs on the user's machine with `vexctl` (v0.13.0 or later); only the optional direct call (step 6) uses `curl`, and only against the user's own tenant. Never ask for, echo, or pass a
+Every step runs on the user's machine with `vexctl` (v0.20.0 or later for section 8); only the optional direct call (step 6) uses `curl`, and only against the user's own tenant. Never ask for, echo, or pass a
 password, token or registry credential on a command line or in the chat: secrets go on stdin, typed by the
 user in their own terminal. The region comes from the user's onboarding (vextura-onboard); never guess it.
 
@@ -181,8 +181,7 @@ the invoke answer:
 printf 'Authorization: Bearer %s\n' "$FNTOKEN" | curl -sS "$GW/fn/tenants/$T/invocations/<id>" -H @-
 ```
 
-The user's own backend can call its functions the same way with a machine account; that flow is not documented
-yet, so do not describe one.
+The user's own backend calls routes with a service account: see section 8.
 
 **End-to-end check** (when the user asks Claude to run their service): `vexctl fn deploy` -> `vexctl fn list`
 -> `vexctl fn invoke` (step 5), then the curl calls above for a raw HTTP test; report both results.
@@ -290,10 +289,118 @@ server and its tools.
 `vexctl tool grant vex-mcp --region <region>` and call it once more (it works). The grant is the tenant's own
 choice: leave it the way the user wants it.
 
+## 8. Call your API from a browser or your server
+
+Three ways to call a route of your tenant. Every route has the shape **`/t/<tenant>/<function>/<path>`**, where
+`<function>` is the operation's `@gwUpstream(kind: "fn", name: "<function>")`; `vexctl contract validate`, `plan`
+and `submit` refuse any other path before calling anything.
+
+**a. A public read from a browser.** A route with `@gwAuth(mode: "none")` needs no token. The platform rate-limits
+it per IP and calls your function itself. CORS is enabled on every `/t/` route (`Access-Control-Allow-Origin: *`,
+the `Authorization` header allowed, no cookies), so a web page can call it directly.
+
+```smithy
+@readonly
+@http(method: "GET", uri: "/products")
+@gwRoute(path: "/t/<tenant>/catalog/products", method: "GET")
+@gwAuth(mode: "none")
+@gwUpstream(kind: "fn", name: "catalog")
+operation ListProducts {}
+```
+
+```js
+const GATEWAY = "<gateway-url>"; // from your onboarding (the plugin README lists it), never guessed
+const res = await fetch(`${GATEWAY}/t/<tenant>/catalog/products`);
+const products = await res.json();
+```
+
+**A public route is visible to anyone who knows its URL, and anyone may call it.** Do not put anything private
+behind `mode: "none"`. `vexctl contract validate`, `plan` and `submit` print one warning per such route:
+`PUBLIC route <METHOD> <path> (operation <op>): anyone can call it without a token; rate-limited per IP`. It is a
+warning, not an error.
+
+**b. Server to server.** Your own backend calls routes with a service account that may call exactly the routes you
+name. The secret is written only to a file with mode 0600; it is never printed.
+
+```sh
+vexctl service-account create orders-backend --route "GET /t/<tenant>/catalog/products" --region <region> --secret-file ./orders-backend.secret
+vexctl call GET /t/<tenant>/catalog/products --as <client-id> --secret-file ./orders-backend.secret   # a quick check
+```
+
+The server then asks the issuer for a token (`client_credentials`, audience `vex-api-gw`) and sends it as a
+bearer on each call. The secret reaches `curl` on stdin only:
+
+```sh
+printf '%s' "$(cat ./orders-backend.secret)" | curl -sS "$GW/auth/auth/token" --data-urlencode grant_type=client_credentials --data-urlencode "tenant=$T" --data-urlencode client_id=<client-id> --data-urlencode client_secret@- --data-urlencode audience=vex-api-gw
+```
+
+It answers `{access_token, expires_in}`. A minimal Go client that caches the token until it expires, then calls the route:
+
+```go
+package main
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"sync"
+	"time"
+)
+
+type client struct {
+	gw, tenant, id, secretFile string // gw is the gateway URL from your profile
+	mu                         sync.Mutex
+	token                      string
+	expires                    time.Time
+}
+
+func (c *client) bearer() (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.token != "" && time.Now().Before(c.expires.Add(-time.Minute)) {
+		return c.token, nil
+	}
+	secret, err := os.ReadFile(c.secretFile)
+	if err != nil {
+		return "", err
+	}
+	resp, err := http.PostForm(c.gw+"/auth/auth/token", url.Values{
+		"grant_type": {"client_credentials"}, "tenant": {c.tenant}, "client_id": {c.id},
+		"client_secret": {strings.TrimSpace(string(secret))}, "audience": {"vex-api-gw"}})
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	var t struct {
+		AccessToken string `json:"access_token"`
+		ExpiresIn   int    `json:"expires_in"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&t); err != nil || t.AccessToken == "" {
+		return "", io.ErrUnexpectedEOF
+	}
+	c.token, c.expires = t.AccessToken, time.Now().Add(time.Duration(t.ExpiresIn)*time.Second)
+	return c.token, nil
+}
+
+func (c *client) get(path string) (*http.Response, error) { // path: /t/<tenant>/<function>/<path>
+	tok, err := c.bearer()
+	if err != nil {
+		return nil, err
+	}
+	req, _ := http.NewRequest(http.MethodGet, c.gw+path, nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	return http.DefaultClient.Do(req)
+}
+```
+
+**c. Logged-in end users of your app.** Coming next: `@gwAuth(mode: "jwt")` for your own users' sign-in. Not available yet.
+
 ## Not available yet (say so when asked; do not promise or work around it)
 
-- A public REST endpoint on the Vextura gateway for the user's contract: not yet. Call the function with
-  `vexctl fn invoke`.
+- Sign-in of the customer app's own end users on a route (`@gwAuth(mode: "jwt")`): coming next (section 8c).
 - Upgrading vexctl in place: there is no upgrade command; re-run the install script.
 
 ## Errors: what to tell the user
