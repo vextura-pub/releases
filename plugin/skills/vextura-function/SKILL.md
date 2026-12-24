@@ -9,7 +9,7 @@ The second path on Vextura: instead of Vextura calling an API the user hosts (ve
 vextura-contract -> vextura-connect), Vextura **runs the user's code** as their tenant's function. The code,
 the repository, the CI and the container registry stay the user's.
 
-Every step runs on the user's machine with `vexctl` (v0.20.0 or later for section 8); only the optional direct call (step 6) uses `curl`, and only against the user's own tenant. Never ask for, echo, or pass a
+Every step runs on the user's machine with `vexctl` (v0.21.0 or later for section 8); only the optional direct call (step 6) uses `curl`, and only against the user's own tenant. Never ask for, echo, or pass a
 password, token or registry credential on a command line or in the chat: secrets go on stdin, typed by the
 user in their own terminal. The region comes from the user's onboarding (vextura-onboard); never guess it.
 
@@ -396,11 +396,22 @@ func (c *client) get(path string) (*http.Response, error) { // path: /t/<tenant>
 }
 ```
 
-**c. Logged-in end users of your app.** Coming next: `@gwAuth(mode: "jwt")` for your own users' sign-in. Not available yet.
+**c. Logged-in end users of your app (your own identity provider).** Live on every tenant.
+
+1. Register the provider once: `vexctl tenant user-issuer set auth0 --issuer <issuer-url> --jwks-uri <jwks-url> --audience <api-id>`. Check it with `vexctl tenant user-issuer list` (`get <name>`, `delete <name>` also exist). Issuer and JWKS must be https on a public host; 1 to 5 audiences; up to 3 providers per tenant; `--claim k=v` requires a claim value.
+2. Mark each route the users may call with `@gwAuth(mode: "oidc")` in the contract and deploy it.
+3. From the browser, call the route with the user's access token from your provider: `Authorization: Bearer <access-token>`.
+
+**How your function reads the end user.** On an oidc route the platform verifies the token, then adds a top-level `caller` member to the invoke event (VexEvent v2, read from stdin), next to the request fields:
+
+```json
+"caller": {"issuer": "<issuer-url>", "subject": "<user-id>", "email": "<user-email>", "kind": "end_user"}
+```
+
+`caller` is present only on `@gwAuth(mode: "oidc")` routes. Public routes and service-account calls carry no `caller`, so treat its absence as "not a signed-in end user". Trust `caller`, never an identity the request body claims.
 
 ## Not available yet (say so when asked; do not promise or work around it)
 
-- Sign-in of the customer app's own end users on a route (`@gwAuth(mode: "jwt")`): coming next (section 8c).
 - Upgrading vexctl in place: there is no upgrade command; re-run the install script.
 
 ## Errors: what to tell the user

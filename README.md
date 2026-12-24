@@ -99,7 +99,7 @@ claude plugin install vextura@vextura
 ```
 
 Then tell Claude Code: "I want to start with Vextura" (no tenant yet), "I want Claude to use my orders API", or
-"generate a service from my contract and deploy it". The plugin (0.6.1) walks you through it (requires vexctl v0.13.0 or
+"generate a service from my contract and deploy it". The plugin (0.9.0) walks you through it (requires vexctl v0.21.0 or
 later: `generate`, `fn deploy --image` and `tool grant|list|revoke` need it; re-run the install script above to get it):
 
 | Skill | Does |

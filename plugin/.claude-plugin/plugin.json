@@ -1,6 +1,6 @@
 {
   "name": "vextura",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "From sign-up and a conversation (or your repo) to a Smithy contract and an MCP server on your own Vextura tenant: onboard, interview, contract, connect; or generate a service and deploy it as your tenant's function.",
   "author": { "name": "Vextura platform-portal" },
   "repository": "https://github.com/vexturaai/vextura-claude-plugin",
